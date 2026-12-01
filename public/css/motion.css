@@ -68,12 +68,12 @@
 .auth-field .input-wrap:focus-within,
 .auth-field > .form-control:focus {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgb(34 197 94 / 16%);
+    box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / 17%);
 }
 
 .auth-field .input-wrap:focus-within input {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgb(34 197 94 / 16%);
+    box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / 17%);
 }
 
 .auth-field .input-wrap > i {
@@ -91,7 +91,7 @@
 
 .auth-field .field-error {
     display: block;
-    color: #b91c1c;
+    color: var(--danger);
     margin-top: 5px;
     animation: field-enter var(--motion-fast) var(--motion-ease-out) both;
 }
@@ -151,7 +151,7 @@
 .custom-check {
     width: 18px;
     height: 18px;
-    border: 1.5px solid #aeb9b1;
+    border: 1.5px solid #55936f;
     border-radius: 5px;
     display: inline-grid;
     place-items: center;
@@ -180,7 +180,7 @@
 }
 
 .remember-label input:focus-visible + .custom-check {
-    outline: 3px solid rgb(34 197 94 / 35%);
+    outline: 3px solid rgb(var(--primary-rgb) / 35%);
     outline-offset: 2px;
 }
 
@@ -192,7 +192,7 @@
 
 .btn-auth:hover:not(:disabled) {
     transform: translateY(-2px);
-    box-shadow: 0 8px 18px rgb(21 128 61 / 20%);
+    box-shadow: 0 8px 18px rgb(var(--active-rgb) / 20%);
 }
 
 .btn-auth:active:not(:disabled) {
@@ -273,7 +273,7 @@
 }
 
 .auth-body :focus-visible {
-    outline: 3px solid rgb(34 197 94 / 40%);
+    outline: 3px solid rgb(var(--primary-rgb) / 40%);
     outline-offset: 3px;
 }
 
@@ -347,7 +347,7 @@
 
 .stat-card:hover {
     transform: translateY(-3px);
-    box-shadow: 0 10px 24px rgb(6 78 59 / 9%);
+    box-shadow: 0 10px 24px rgb(var(--dark-rgb) / 9%);
 }
 
 .sidebar nav a {
@@ -380,7 +380,7 @@
 }
 
 .table tbody tr:hover {
-    background-color: #f5faf6;
+    background-color: var(--light);
 }
 
 .badge-status {
@@ -415,7 +415,7 @@
 
 .waste-select.is-selected {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgb(34 197 94 / 12%);
+    box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / 12%);
 }
 
 .sidebar-backdrop.is-visible {
@@ -424,7 +424,7 @@
     inset: 0;
     z-index: 990;
     border: 0;
-    background: rgb(15 23 42 / 38%);
+    background: rgb(var(--dark-rgb) / 48%);
     opacity: 1;
     transition: opacity var(--motion-base) ease;
 }
