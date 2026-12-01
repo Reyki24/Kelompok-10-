@@ -1,0 +1,474 @@
+:root {
+    --motion-fast: 160ms;
+    --motion-base: 280ms;
+    --motion-slow: 440ms;
+    --motion-ease-out: cubic-bezier(.16, 1, .3, 1);
+    --motion-ease-in-out: cubic-bezier(.65, 0, .35, 1);
+}
+
+.auth-body .auth-visual,
+.auth-body .auth-card {
+    opacity: 1;
+}
+
+.auth-body.motion-ready .auth-visual,
+.auth-body.motion-ready .auth-card {
+    animation: auth-enter var(--motion-slow) var(--motion-ease-out) both;
+}
+
+.auth-body.motion-ready .auth-card {
+    animation-delay: 70ms;
+}
+
+.auth-card [data-motion-item] {
+    opacity: 1;
+    transform: none;
+}
+
+.motion-ready .auth-card [data-motion-item] {
+    animation: field-enter var(--motion-base) var(--motion-ease-out) both;
+    animation-delay: var(--motion-delay, 0ms);
+}
+
+.auth-brand i {
+    transform-origin: center;
+    transition: transform var(--motion-slow) var(--motion-ease-in-out);
+}
+
+.auth-brand:hover i {
+    transform: rotate(30deg);
+}
+
+.bins i {
+    display: inline-block;
+    animation: gentle-float 5s ease-in-out infinite;
+}
+
+.bins i:nth-child(2) {
+    animation-delay: -1.6s;
+}
+
+.bins i:nth-child(3) {
+    animation-delay: -3.2s;
+}
+
+.auth-field .input-wrap,
+.auth-field > .form-control {
+    transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+.auth-field {
+    position: relative;
+}
+
+.auth-field .input-wrap input {
+    transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+.auth-field .input-wrap:focus-within,
+.auth-field > .form-control:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgb(34 197 94 / 16%);
+}
+
+.auth-field .input-wrap:focus-within input {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgb(34 197 94 / 16%);
+}
+
+.auth-field .input-wrap > i {
+    transition: color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+
+.auth-field .input-wrap:focus-within > i {
+    color: var(--primary);
+    transform: scale(1.04);
+}
+
+.auth-field input[aria-invalid="true"] {
+    border-color: #dc2626;
+}
+
+.auth-field .field-error {
+    display: block;
+    color: #b91c1c;
+    margin-top: 5px;
+    animation: field-enter var(--motion-fast) var(--motion-ease-out) both;
+}
+
+.auth-field .field-status {
+    position: absolute;
+    right: 12px;
+    top: 38px;
+    color: var(--primary);
+    opacity: 0;
+    transform: scale(.8);
+    pointer-events: none;
+}
+
+.auth-field.is-valid .field-status {
+    opacity: 1;
+    transform: scale(1);
+    transition: opacity var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease-out);
+}
+
+.auth-field:has(.password-toggle).is-valid .field-status {
+    right: 40px;
+}
+
+.auth-field:has(.password-toggle) .field-status {
+    display: none;
+}
+
+.password-toggle {
+    color: var(--muted);
+}
+
+.password-toggle i {
+    display: inline-block;
+    transition: transform var(--motion-fast) var(--motion-ease-out), opacity var(--motion-fast) ease;
+}
+
+.password-toggle.is-toggling i {
+    opacity: .35;
+    transform: rotate(-18deg) scale(.86);
+}
+
+.auth-options .remember-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.remember-label input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.custom-check {
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid #aeb9b1;
+    border-radius: 5px;
+    display: inline-grid;
+    place-items: center;
+    color: #fff;
+    transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease-out);
+}
+
+.custom-check::after {
+    content: "✓";
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0;
+    transform: scale(.5);
+    transition: opacity var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease-out);
+}
+
+.remember-label input:checked + .custom-check {
+    background: var(--primary);
+    border-color: var(--primary);
+    transform: scale(1.04);
+}
+
+.remember-label input:checked + .custom-check::after {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.remember-label input:focus-visible + .custom-check {
+    outline: 3px solid rgb(34 197 94 / 35%);
+    outline-offset: 2px;
+}
+
+.btn-auth {
+    position: relative;
+    min-height: 46px;
+    transition: transform var(--motion-fast) var(--motion-ease-out), box-shadow var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+
+.btn-auth:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgb(21 128 61 / 20%);
+}
+
+.btn-auth:active:not(:disabled) {
+    transform: scale(.98);
+}
+
+.btn-auth:disabled {
+    cursor: wait;
+    opacity: .9;
+}
+
+.button-spinner {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 17px;
+    height: 17px;
+    border: 2px solid rgb(255 255 255 / 45%);
+    border-top-color: #fff;
+    border-radius: 50%;
+    opacity: 0;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.btn-auth.is-loading .button-label {
+    opacity: 0;
+}
+
+.btn-auth.is-loading .button-spinner {
+    opacity: 1;
+    animation: spinner-rotate 700ms linear infinite;
+}
+
+.motion-submit {
+    position: relative;
+}
+
+.motion-submit.is-loading .button-label {
+    opacity: 0;
+}
+
+.motion-submit.is-loading .button-spinner {
+    opacity: 1;
+    animation: spinner-rotate 700ms linear infinite;
+}
+
+.modal.fade .modal-dialog {
+    transform: translateY(8px) scale(.985);
+    transition: transform var(--motion-base) var(--motion-ease-out);
+}
+
+.modal.show .modal-dialog {
+    transform: translateY(0) scale(1);
+}
+
+.auth-link a {
+    position: relative;
+    text-decoration: none;
+}
+
+.auth-link a::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -2px;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform var(--motion-base) var(--motion-ease-out);
+}
+
+.auth-link a:hover::after,
+.auth-link a:focus-visible::after {
+    transform: scaleX(1);
+}
+
+.auth-body :focus-visible {
+    outline: 3px solid rgb(34 197 94 / 40%);
+    outline-offset: 3px;
+}
+
+@keyframes auth-enter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes field-enter {
+    from { opacity: 0; transform: translateY(7px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes gentle-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+}
+
+@keyframes spinner-rotate {
+    to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+
+    .auth-body.motion-ready .auth-visual,
+    .auth-body.motion-ready .auth-card,
+    .motion-ready .auth-card [data-motion-item],
+    .app-body.motion-ready [data-motion-reveal],
+    .app-body.motion-ready [data-motion-table] tbody tr {
+        animation-name: none;
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.app-body.motion-ready [data-motion-reveal],
+.app-body.motion-ready [data-motion-table] tbody tr {
+    opacity: 0;
+    transform: translateY(7px);
+}
+
+.app-body.motion-ready [data-motion-reveal].motion-visible {
+    animation: field-enter 380ms var(--motion-ease-out) var(--motion-delay, 0ms) both;
+}
+
+.app-body.motion-ready [data-motion-table] tbody tr.motion-visible {
+    animation: field-enter 260ms var(--motion-ease-out) var(--motion-delay, 0ms) both;
+}
+
+.stat-card {
+    transition: transform var(--motion-fast) var(--motion-ease-out), box-shadow var(--motion-fast) ease;
+}
+
+.stat-card strong[data-count-up],
+.waste-card strong {
+    display: inline-block;
+    font-variant-numeric: tabular-nums;
+}
+
+.swal2-popup.rh-toast.swal2-show {
+    animation: toast-enter 240ms var(--motion-ease-out) both;
+}
+
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgb(6 78 59 / 9%);
+}
+
+.sidebar nav a {
+    position: relative;
+    transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, transform var(--motion-fast) var(--motion-ease-out);
+}
+
+.sidebar nav a:hover {
+    transform: translateX(2px);
+}
+
+.sidebar nav a.active::before {
+    content: "";
+    position: absolute;
+    inset-block: 9px;
+    inset-inline-start: 4px;
+    width: 3px;
+    border-radius: 3px;
+    background: #bbf7d0;
+    transform: scaleY(1);
+    transform-origin: center;
+}
+
+.sidebar-backdrop {
+    display: none;
+}
+
+.table tbody tr {
+    transition: background-color var(--motion-fast) ease;
+}
+
+.table tbody tr:hover {
+    background-color: #f5faf6;
+}
+
+.badge-status {
+    transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+
+.empty-state {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    padding: 22px 12px;
+    color: var(--muted);
+    text-align: center;
+}
+
+.empty-state > i {
+    color: var(--primary);
+    font-size: 28px;
+}
+
+.empty-state strong {
+    color: var(--text);
+}
+
+.empty-state span {
+    font-size: 13px;
+}
+
+.value-updated {
+    animation: value-feedback 200ms var(--motion-ease-out);
+}
+
+.waste-select.is-selected {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgb(34 197 94 / 12%);
+}
+
+.sidebar-backdrop.is-visible {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 990;
+    border: 0;
+    background: rgb(15 23 42 / 38%);
+    opacity: 1;
+    transition: opacity var(--motion-base) ease;
+}
+
+.sidebar-backdrop:not(.is-visible) {
+    opacity: 0;
+    pointer-events: none;
+}
+
+@keyframes toast-enter {
+    from { opacity: 0; transform: translate3d(12px, -5px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes value-feedback {
+    0% { opacity: .55; transform: scale(.985); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@media (max-width: 992px) {
+    .sidebar-backdrop {
+        display: block;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .sidebar-backdrop.is-visible {
+        pointer-events: auto;
+    }
+
+    .sidebar {
+        transition: transform var(--motion-base) var(--motion-ease-in-out);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-body.motion-ready [data-motion-reveal],
+    .app-body.motion-ready [data-motion-table] tbody tr {
+        opacity: 1;
+        transform: none;
+        animation: none !important;
+    }
+
+    .bins i {
+        animation: none;
+    }
+}
