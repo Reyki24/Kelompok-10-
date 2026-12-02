@@ -7,12 +7,12 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name','username','email','phone','password','role','balance','profile_photo','status'])]
+#[Fillable(['name', 'username', 'email', 'phone', 'password', 'role', 'balance', 'profile_photo', 'status'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -31,5 +31,15 @@ class User extends Authenticatable
             'password' => 'hashed',
             'balance' => 'decimal:2',
         ];
+    }
+
+    public function depositRequests(): HasMany
+    {
+        return $this->hasMany(DepositRequest::class);
+    }
+
+    public function verifiedDepositRequests(): HasMany
+    {
+        return $this->hasMany(DepositRequest::class, 'verified_by');
     }
 }

@@ -3,13 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\Deposit;
+use App\Models\DepositRequest;
 use App\Models\User;
 use App\Models\WasteType;
 use App\Models\Withdrawal;
 use App\Models\WithdrawalRequest;
 use App\Services\BalanceService;
+use App\Services\DepositRequestService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class AdminController extends Controller
 {
@@ -26,12 +30,24 @@ class AdminController extends Controller
             $data[] = (float) ($monthly[$m] ?? 0);
         }
 
-        return view('admin.dashboard', ['totalNasabah' => User::where('role', 'nasabah')->whereNull('deleted_at')->count(), 'totalSetoran' => Deposit::where('status', 'berhasil')->count(), 'pending' => WithdrawalRequest::where('status', 'menunggu')->count(), 'totalSaldo' => User::where('role', 'nasabah')->sum('balance'), 'recent' => Deposit::with(['user', 'wasteType'])->latest()->take(5)->get(), 'labels' => $labels, 'chartData' => $data]);
+        return view('admin.dashboard', ['totalNasabah' => User::where('role', 'nasabah')->whereNull('deleted_at')->count(), 'totalSetoran' => Deposit::where('status', 'berhasil')->count(), 'pending' => WithdrawalRequest::where('status', 'menunggu')->count(), 'pendingDepositRequests' => DepositRequest::whereIn('status', [DepositRequest::STATUS_WAITING, DepositRequest::STATUS_REVISION])->count(), 'totalSaldo' => User::where('role', 'nasabah')->sum('balance'), 'recent' => Deposit::with(['user', 'wasteType'])->latest()->take(5)->get(), 'labels' => $labels, 'chartData' => $data]);
     }
 
     public function users(Request $r)
     {
-        $users = User::withTrashed()->where('role', 'nasabah')->when($r->search, fn ($q, $s) => $q->where(fn ($x) => $x->where('name', 'like', "%$s%")->orWhere('username', 'like', "%$s%")->orWhere('email', 'like', "%$s%")->orWhere('phone', 'like', "%$s%")))->when($r->status, fn ($q, $s) => $q->where('status', $s))->latest()->paginate(10)->withQueryString();
+        $users = User::query()
+            ->where('role', 'nasabah')
+            ->when($r->search, fn ($query, $search) => $query->where(
+                fn ($searchQuery) => $searchQuery
+                    ->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('username', 'like', '%'.$search.'%')
+                    ->orWhere('email', 'like', '%'.$search.'%')
+                    ->orWhere('phone', 'like', '%'.$search.'%'),
+            ))
+            ->when($r->status, fn ($query, $status) => $query->where('status', $status))
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
 
         return view('admin.users', compact('users'));
     }
@@ -66,7 +82,7 @@ class AdminController extends Controller
         abort_unless($user->role === 'nasabah', 404);
         $user->delete();
 
-        return back()->with('success', 'Nasabah berhasil dinonaktifkan dan dihapus.');
+        return back()->with('success', 'Data nasabah berhasil dihapus.');
     }
 
     public function wastes(Request $r)
@@ -102,11 +118,31 @@ class AdminController extends Controller
 
     public function deposits(Request $r)
     {
-        $deposits = Deposit::with(['user', 'wasteType'])->when($r->search, fn ($q, $s) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%$s%")))->when($r->date, fn ($q, $d) => $q->whereDate('transaction_date', $d))->latest()->paginate(10)->withQueryString();
+        $depositQuery = Deposit::query()
+            ->when($r->filled('search'), fn ($query) => $query->whereHas(
+                'user',
+                fn ($userQuery) => $userQuery->where('name', 'like', '%'.$r->input('search').'%'),
+            ))
+            ->when($r->filled('date'), fn ($query) => $query->whereDate('transaction_date', $r->input('date')))
+            ->when(
+                in_array($r->input('status'), ['berhasil', 'dibatalkan'], true),
+                fn ($query) => $query->where('status', $r->input('status')),
+            );
+        $summary = (clone $depositQuery)
+            ->selectRaw(
+                'COUNT(*) as total_transactions, COALESCE(SUM(weight), 0) as total_weight, COALESCE(SUM(total_amount), 0) as total_value, COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as successful_transactions',
+                ['berhasil'],
+            )
+            ->first();
+        $deposits = $depositQuery
+            ->with(['user', 'wasteType'])
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
         $users = User::where('role', 'nasabah')->whereNull('deleted_at')->get();
         $wastes = WasteType::where('status', 'aktif')->get();
 
-        return view('admin.deposits', compact('deposits', 'users', 'wastes'));
+        return view('admin.deposits', compact('deposits', 'summary', 'users', 'wastes'));
     }
 
     public function storeDeposit(Request $r, BalanceService $balance)
@@ -129,13 +165,122 @@ class AdminController extends Controller
             return back()->withErrors(['error' => 'Setoran sudah dibatalkan.']);
         }
         $data = $r->validate(['cancellation_reason' => 'required|string|max:1000']);
-        DB::transaction(function () use ($deposit, $data, $balance, $r) {
-            $deposit->update(['status' => 'dibatalkan', 'cancellation_reason' => $data['cancellation_reason']]);
-            $user = User::lockForUpdate()->findOrFail($deposit->user_id);
-            $balance->adjust($user, -(float) $deposit->total_amount, $deposit->id, Deposit::class, 'Pembatalan setoran '.$deposit->transaction_code, $r->user()->id);
+        $cancelled = DB::transaction(function () use ($deposit, $data, $balance, $r): bool {
+            $lockedDeposit = Deposit::query()
+                ->whereKey($deposit->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedDeposit->status !== 'berhasil') {
+                return false;
+            }
+
+            $user = User::withTrashed()
+                ->lockForUpdate()
+                ->findOrFail($lockedDeposit->user_id);
+            $lockedDeposit->update([
+                'status' => 'dibatalkan',
+                'cancellation_reason' => $data['cancellation_reason'],
+            ]);
+            $balance->adjust(
+                $user,
+                -(float) $lockedDeposit->total_amount,
+                $lockedDeposit->id,
+                Deposit::class,
+                'Pembatalan setoran '.$lockedDeposit->transaction_code,
+                $r->user()->id,
+            );
+
+            return true;
         });
 
+        if (! $cancelled) {
+            return back()->withErrors(['error' => 'Setoran sudah dibatalkan.']);
+        }
+
         return back()->with('success', 'Setoran dibatalkan dan saldo dikembalikan.');
+    }
+
+    public function depositRequests(Request $request): View
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'status' => ['nullable', 'in:menunggu_verifikasi,menunggu_revisi,disetujui,ditolak,selesai'],
+        ]);
+
+        $requests = DepositRequest::query()
+            ->with(['user', 'wasteType'])
+            ->when($filters['search'] ?? null, function ($query, string $search): void {
+                $query->where(function ($query) use ($search): void {
+                    $query->where('request_code', 'like', '%'.$search.'%')
+                        ->orWhereHas('user', fn ($userQuery) => $userQuery->where('name', 'like', '%'.$search.'%'));
+                });
+            })
+            ->when($filters['date'] ?? null, fn ($query, string $date) => $query->whereDate('request_date', $date))
+            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->latest('request_date')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('admin.deposit-requests.index', compact('requests'));
+    }
+
+    public function showDepositRequest(DepositRequest $depositRequest): View
+    {
+        $depositRequest->load(['user', 'wasteType', 'verifier', 'deposit']);
+
+        return view('admin.deposit-requests.show', compact('depositRequest'));
+    }
+
+    public function approveDepositRequest(
+        Request $request,
+        DepositRequest $depositRequest,
+        DepositRequestService $depositRequestService,
+    ): RedirectResponse {
+        $data = $request->validate([
+            'actual_weight' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+            'actual_price_per_kg' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
+            'admin_note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $depositRequestService->approve($depositRequest, $request->user(), $data);
+
+        return redirect()
+            ->route('admin.deposit-requests.show', $depositRequest)
+            ->with('success', 'Pengajuan disetujui, transaksi setoran dicatat, dan saldo nasabah diperbarui.');
+    }
+
+    public function rejectDepositRequest(
+        Request $request,
+        DepositRequest $depositRequest,
+        DepositRequestService $depositRequestService,
+    ): RedirectResponse {
+        $data = $request->validate([
+            'rejection_reason' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $depositRequestService->reject($depositRequest, $request->user(), $data['rejection_reason']);
+
+        return redirect()
+            ->route('admin.deposit-requests.show', $depositRequest)
+            ->with('success', 'Pengajuan setoran berhasil ditolak.');
+    }
+
+    public function requestDepositRevision(
+        Request $request,
+        DepositRequest $depositRequest,
+        DepositRequestService $depositRequestService,
+    ): RedirectResponse {
+        $data = $request->validate([
+            'admin_note' => ['required', 'string', 'max:1000'],
+        ]);
+
+        $depositRequestService->requestRevision($depositRequest, $request->user(), $data['admin_note']);
+
+        return redirect()
+            ->route('admin.deposit-requests.show', $depositRequest)
+            ->with('success', 'Catatan revisi berhasil dikirim kepada nasabah.');
     }
 
     public function withdrawals(Request $r)

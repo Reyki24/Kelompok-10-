@@ -12,31 +12,46 @@
 </head>
 <body class="app-body">
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
-  <a class="brand" href="#"><span class="brand-mark"><i class="bi bi-recycle"></i></span><span><strong>Recycle</strong>Hub</span></a>
+  <a class="brand" href="{{ auth()->user()->role === 'admin' ? route('admin.dashboard') : route('nasabah.dashboard') }}" aria-label="RecycleHub">
+    <span class="brand-mark"><i class="bi bi-recycle" aria-hidden="true"></i></span>
+    <span class="brand-label"><strong>Recycle</strong>Hub</span>
+  </a>
   @if(auth()->user()->role==='admin')
   <nav>
-    <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard')?'active':'' }}" @if(request()->routeIs('admin.dashboard')) aria-current="page" @endif><i class="bi bi-grid"></i>Dashboard</a>
-    <a href="{{ route('admin.users') }}" class="{{ request()->routeIs('admin.users')?'active':'' }}" @if(request()->routeIs('admin.users')) aria-current="page" @endif><i class="bi bi-people"></i>Data Nasabah</a>
-    <a href="{{ route('admin.wastes') }}" class="{{ request()->routeIs('admin.wastes')?'active':'' }}" @if(request()->routeIs('admin.wastes')) aria-current="page" @endif><i class="bi bi-trash3"></i>Jenis &amp; Harga</a>
-    <a href="{{ route('admin.deposits') }}" class="{{ request()->routeIs('admin.deposits')?'active':'' }}" @if(request()->routeIs('admin.deposits')) aria-current="page" @endif><i class="bi bi-arrow-down-left-circle"></i>Transaksi Setoran</a>
-    <a href="{{ route('admin.withdrawals') }}" class="{{ request()->routeIs('admin.withdrawals')?'active':'' }}" @if(request()->routeIs('admin.withdrawals')) aria-current="page" @endif><i class="bi bi-wallet2"></i>Penarikan Saldo</a>
-    <a href="{{ route('admin.reports') }}" class="{{ request()->routeIs('admin.reports')?'active':'' }}" @if(request()->routeIs('admin.reports')) aria-current="page" @endif><i class="bi bi-bar-chart"></i>Laporan</a>
+    <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard')?'active':'' }}" aria-label="Dashboard" title="Dashboard" @if(request()->routeIs('admin.dashboard')) aria-current="page" @endif><i class="bi bi-grid" aria-hidden="true"></i><span class="nav-label">Dashboard</span></a>
+    <a href="{{ route('admin.users') }}" class="{{ request()->routeIs('admin.users')?'active':'' }}" aria-label="Data Nasabah" title="Data Nasabah" @if(request()->routeIs('admin.users')) aria-current="page" @endif><i class="bi bi-people" aria-hidden="true"></i><span class="nav-label">Data Nasabah</span></a>
+    <a href="{{ route('admin.wastes') }}" class="{{ request()->routeIs('admin.wastes')?'active':'' }}" aria-label="Jenis dan Harga" title="Jenis dan Harga" @if(request()->routeIs('admin.wastes')) aria-current="page" @endif><i class="bi bi-trash3" aria-hidden="true"></i><span class="nav-label">Jenis &amp; Harga</span></a>
+    <a href="{{ route('admin.deposits') }}" class="{{ request()->routeIs('admin.deposits')?'active':'' }}" aria-label="Transaksi Setoran" title="Transaksi Setoran" @if(request()->routeIs('admin.deposits')) aria-current="page" @endif><i class="bi bi-arrow-down-left-circle" aria-hidden="true"></i><span class="nav-label">Transaksi Setoran</span></a>
+    <a href="{{ route('admin.deposit-requests.index') }}" class="{{ request()->routeIs('admin.deposit-requests.*')?'active':'' }}" aria-label="Verifikasi Setoran" title="Verifikasi Setoran" @if(request()->routeIs('admin.deposit-requests.*')) aria-current="page" @endif><i class="bi bi-clipboard2-check" aria-hidden="true"></i><span class="nav-label">Verifikasi Setoran</span></a>
+    <a href="{{ route('admin.withdrawals') }}" class="{{ request()->routeIs('admin.withdrawals')?'active':'' }}" aria-label="Penarikan Saldo" title="Penarikan Saldo" @if(request()->routeIs('admin.withdrawals')) aria-current="page" @endif><i class="bi bi-wallet2" aria-hidden="true"></i><span class="nav-label">Penarikan Saldo</span></a>
+    <a href="{{ route('admin.reports') }}" class="{{ request()->routeIs('admin.reports')?'active':'' }}" aria-label="Laporan" title="Laporan" @if(request()->routeIs('admin.reports')) aria-current="page" @endif><i class="bi bi-bar-chart" aria-hidden="true"></i><span class="nav-label">Laporan</span></a>
   </nav>
   @else
   <nav>
-    <a href="{{ route('nasabah.dashboard') }}" class="{{ request()->routeIs('nasabah.dashboard')?'active':'' }}" @if(request()->routeIs('nasabah.dashboard')) aria-current="page" @endif><i class="bi bi-grid"></i>Dashboard</a>
-    <a href="{{ route('nasabah.wastes') }}" class="{{ request()->routeIs('nasabah.wastes')?'active':'' }}" @if(request()->routeIs('nasabah.wastes')) aria-current="page" @endif><i class="bi bi-tags"></i>Harga Sampah</a>
-    <a href="{{ route('nasabah.deposits') }}" class="{{ request()->routeIs('nasabah.deposits')?'active':'' }}" @if(request()->routeIs('nasabah.deposits')) aria-current="page" @endif><i class="bi bi-clock-history"></i>Riwayat Setoran</a>
-    <a href="{{ route('nasabah.withdrawal') }}" class="{{ request()->routeIs('nasabah.withdrawal')?'active':'' }}" @if(request()->routeIs('nasabah.withdrawal')) aria-current="page" @endif><i class="bi bi-wallet2"></i>Penarikan Saldo</a>
-    <a href="{{ route('nasabah.profile') }}" class="{{ request()->routeIs('nasabah.profile')?'active':'' }}" @if(request()->routeIs('nasabah.profile')) aria-current="page" @endif><i class="bi bi-person"></i>Profil</a>
+    <a href="{{ route('nasabah.dashboard') }}" class="{{ request()->routeIs('nasabah.dashboard')?'active':'' }}" aria-label="Dashboard" title="Dashboard" @if(request()->routeIs('nasabah.dashboard')) aria-current="page" @endif><i class="bi bi-grid" aria-hidden="true"></i><span class="nav-label">Dashboard</span></a>
+    <a href="{{ route('nasabah.wastes') }}" class="{{ request()->routeIs('nasabah.wastes')?'active':'' }}" aria-label="Harga Sampah" title="Harga Sampah" @if(request()->routeIs('nasabah.wastes')) aria-current="page" @endif><i class="bi bi-tags" aria-hidden="true"></i><span class="nav-label">Harga Sampah</span></a>
+    <a href="{{ route('nasabah.deposit-requests.index') }}" class="{{ request()->routeIs('nasabah.deposit-requests.*')?'active':'' }}" aria-label="Pengajuan Setoran" title="Pengajuan Setoran" @if(request()->routeIs('nasabah.deposit-requests.*')) aria-current="page" @endif><i class="bi bi-send-check" aria-hidden="true"></i><span class="nav-label">Pengajuan Setoran</span></a>
+    <a href="{{ route('nasabah.deposits') }}" class="{{ request()->routeIs('nasabah.deposits')?'active':'' }}" aria-label="Riwayat Setoran" title="Riwayat Setoran" @if(request()->routeIs('nasabah.deposits')) aria-current="page" @endif><i class="bi bi-clock-history" aria-hidden="true"></i><span class="nav-label">Riwayat Setoran</span></a>
+    <a href="{{ route('nasabah.withdrawal') }}" class="{{ request()->routeIs('nasabah.withdrawal')?'active':'' }}" aria-label="Penarikan Saldo" title="Penarikan Saldo" @if(request()->routeIs('nasabah.withdrawal')) aria-current="page" @endif><i class="bi bi-wallet2" aria-hidden="true"></i><span class="nav-label">Penarikan Saldo</span></a>
+    <a href="{{ route('nasabah.profile') }}" class="{{ request()->routeIs('nasabah.profile')?'active':'' }}" aria-label="Profil" title="Profil" @if(request()->routeIs('nasabah.profile')) aria-current="page" @endif><i class="bi bi-person" aria-hidden="true"></i><span class="nav-label">Profil</span></a>
   </nav>
   @endif
-  <form action="{{ route('logout') }}" method="post" class="logout">@csrf<button><i class="bi bi-box-arrow-right"></i>Logout</button></form>
+  <form action="{{ route('logout') }}" method="post" class="logout">
+    @csrf
+    <button type="submit" aria-label="Logout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="logout-label">Logout</span></button>
+  </form>
 </aside>
 <div class="main-shell">
   <header class="topbar">
     <button class="menu-toggle" id="menuToggle" aria-controls="sidebar" aria-expanded="false" aria-label="Buka navigasi"><i class="bi bi-list" aria-hidden="true"></i></button>
-    <div><small>RecycleHub</small><h1>@yield('header')</h1></div>
+    <div class="topbar-heading">
+      <nav class="breadcrumb-nav" aria-label="Breadcrumb">
+        <span>RecycleHub</span>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <span>{{ ucfirst(auth()->user()->role) }}</span>
+      </nav>
+      <h1>@yield('header')</h1>
+    </div>
     <div class="profile-chip"><span>{{ strtoupper(substr(auth()->user()->name,0,1)) }}</span><div><strong>{{ auth()->user()->name }}</strong><small>{{ ucfirst(auth()->user()->role) }}</small></div></div>
   </header>
   <main class="content">@yield('content')</main>

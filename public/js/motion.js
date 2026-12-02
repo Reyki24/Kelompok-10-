@@ -216,6 +216,63 @@
         updateTotal();
     });
 
+    document.querySelectorAll('[data-estimate-form]').forEach((form) => {
+        const wasteSelect = form.querySelector('[data-estimate-waste]');
+        const priceOutput = form.querySelector('[data-estimate-price]');
+        const weightInput = form.querySelector('[data-estimate-weight]');
+        const totalOutput = form.querySelector('[data-estimate-total]');
+
+        if (!wasteSelect || !priceOutput || !weightInput || !totalOutput) {
+            return;
+        }
+
+        const updateEstimate = () => {
+            const selectedOption = wasteSelect.selectedOptions[0];
+            const price = Number(selectedOption?.dataset.price);
+            const weight = Number(weightInput.value);
+            const hasPrice = wasteSelect.value !== '' && Number.isFinite(price);
+            const hasWeight = weightInput.value !== '' && Number.isFinite(weight) && weight > 0;
+
+            priceOutput.value = hasPrice ? `Rp ${formatCount(price, 0)} / kg` : '';
+            totalOutput.value = hasPrice && hasWeight
+                ? `Rp ${formatCount(price * weight, 2)}`
+                : '';
+        };
+
+        wasteSelect.addEventListener('change', updateEstimate);
+        weightInput.addEventListener('input', updateEstimate);
+        updateEstimate();
+    });
+
+    document.querySelectorAll('[data-actual-total-form]').forEach((form) => {
+        const weightInput = form.querySelector('[data-actual-weight]');
+        const priceInput = form.querySelector('[data-actual-price]');
+        const totalOutput = form.querySelector('[data-actual-total]');
+
+        if (!weightInput || !priceInput || !totalOutput) {
+            return;
+        }
+
+        const updateActualTotal = () => {
+            const weight = Number(weightInput.value);
+            const price = Number(priceInput.value);
+            const hasValidValues = weightInput.value !== ''
+                && priceInput.value !== ''
+                && Number.isFinite(weight)
+                && Number.isFinite(price)
+                && weight > 0
+                && price > 0;
+
+            totalOutput.value = hasValidValues
+                ? `Rp ${formatCount(weight * price, 2)}`
+                : '';
+        };
+
+        weightInput.addEventListener('input', updateActualTotal);
+        priceInput.addEventListener('input', updateActualTotal);
+        updateActualTotal();
+    });
+
     document.querySelectorAll('[data-withdrawal-preview]').forEach((preview) => {
         const form = preview.closest('form');
         const amountInput = form?.querySelector('[name="amount"]');

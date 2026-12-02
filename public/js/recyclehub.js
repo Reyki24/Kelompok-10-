@@ -9,10 +9,20 @@
 
     const mobileNavigation = window.matchMedia('(max-width: 992px)');
 
+    const syncDesktopToggleState = () => {
+        const isCollapsed = document.body.classList.contains('sidebar-collapsed');
+        const label = isCollapsed ? 'Perluas navigasi' : 'Ciutkan navigasi';
+
+        toggle.setAttribute('aria-expanded', String(!isCollapsed));
+        toggle.setAttribute('aria-label', label);
+        toggle.title = label;
+    };
+
     const closeNavigation = () => {
         sidebar.classList.remove('open');
         toggle.setAttribute('aria-expanded', 'false');
         toggle.setAttribute('aria-label', 'Buka navigasi');
+        toggle.title = 'Buka navigasi';
 
         if (backdrop) {
             backdrop.classList.remove('is-visible');
@@ -28,6 +38,7 @@
         sidebar.classList.add('open');
         toggle.setAttribute('aria-expanded', 'true');
         toggle.setAttribute('aria-label', 'Tutup navigasi');
+        toggle.title = 'Tutup navigasi';
 
         if (backdrop) {
             backdrop.inert = false;
@@ -40,12 +51,19 @@
         if (!mobileNavigation.matches) {
             closeNavigation();
             sidebar.inert = false;
+            syncDesktopToggleState();
         } else {
             closeNavigation();
         }
     };
 
     toggle.addEventListener('click', () => {
+        if (!mobileNavigation.matches) {
+            document.body.classList.toggle('sidebar-collapsed');
+            syncDesktopToggleState();
+            return;
+        }
+
         if (sidebar.classList.contains('open')) {
             closeNavigation();
         } else {

@@ -18,7 +18,10 @@ class WasteTypeFactory extends Factory
     public function definition(): array
     {
         return [
-            //
+            'name' => fake()->unique()->words(2, true),
+            'price_per_kg' => fake()->numberBetween(1000, 10000),
+            'description' => fake()->sentence(),
+            'status' => 'aktif',
         ];
     }
 }

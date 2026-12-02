@@ -366,7 +366,7 @@
     inset-inline-start: 4px;
     width: 3px;
     border-radius: 3px;
-    background: #bbf7d0;
+    background: var(--dark);
     transform: scaleY(1);
     transform-origin: center;
 }

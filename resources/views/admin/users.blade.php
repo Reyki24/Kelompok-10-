@@ -45,38 +45,34 @@
                             <td>{{ $u->email }}</td>
                             <td>Rp {{ number_format($u->balance, 0, ',', '.') }}</td>
                             <td>
-                                <span class="badge-status {{ $u->trashed() ? 'bg-secondary' : ($u->status === 'aktif' ? 'bg-success-soft' : 'bg-danger-soft') }}">
-                                    {{ $u->trashed() ? 'Dihapus' : ucfirst($u->status) }}
+                                <span class="badge-status {{ $u->status === 'aktif' ? 'bg-success-soft' : 'bg-danger-soft' }}">
+                                    {{ ucfirst($u->status) }}
                                 </span>
                             </td>
                             <td>
-                                @if($u->trashed())
-                                    <span class="text-secondary">Tidak dapat diedit</span>
-                                @else
-                                    <button
-                                        type="button"
-                                        class="btn btn-sm btn-outline-success"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#editUser-{{ $u->id }}"
-                                        aria-label="Edit nasabah {{ $u->name }}"
-                                    >
-                                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                                <button
+                                    type="button"
+                                    class="btn btn-sm btn-outline-success"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#editUser-{{ $u->id }}"
+                                    aria-label="Edit nasabah {{ $u->name }}"
+                                >
+                                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                                </button>
+                                <form
+                                    class="d-inline"
+                                    method="post"
+                                    action="{{ route('admin.users.delete', $u) }}"
+                                    data-loading-form
+                                    data-confirm-message="Hapus nasabah {{ $u->name }}?"
+                                >
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger motion-submit" aria-label="Hapus nasabah {{ $u->name }}">
+                                        <i class="bi bi-trash button-label" aria-hidden="true"></i>
+                                        <span class="button-spinner" aria-hidden="true"></span>
                                     </button>
-                                    <form
-                                        class="d-inline"
-                                        method="post"
-                                        action="{{ route('admin.users.delete', $u) }}"
-                                        data-loading-form
-                                        data-confirm-message="Hapus nasabah {{ $u->name }}?"
-                                    >
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger motion-submit" aria-label="Hapus nasabah {{ $u->name }}">
-                                            <i class="bi bi-trash button-label" aria-hidden="true"></i>
-                                            <span class="button-spinner" aria-hidden="true"></span>
-                                        </button>
-                                    </form>
-                                @endif
+                                </form>
                             </td>
                         </tr>
                     @empty

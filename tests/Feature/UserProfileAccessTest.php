@@ -2,14 +2,45 @@
 
 namespace Tests\Feature;
 
+use App\Models\BalanceTransaction;
+use App\Models\Deposit;
+use App\Models\DepositRequest;
 use App\Models\User;
 use App\Models\WasteType;
+use App\Models\WithdrawalRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class UserProfileAccessTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_admin_can_create_customer_accounts(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->from(route('admin.users'))
+            ->actingAs($admin)
+            ->post(route('admin.users.store'), [
+                'name' => 'Nasabah Baru',
+                'username' => 'nasabah-baru',
+                'email' => 'nasabah-baru@example.test',
+                'phone' => '081234567890',
+                'password' => 'password-aman',
+                'status' => 'aktif',
+            ])
+            ->assertRedirect(route('admin.users'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('users', [
+            'name' => 'Nasabah Baru',
+            'username' => 'nasabah-baru',
+            'email' => 'nasabah-baru@example.test',
+            'role' => 'nasabah',
+            'status' => 'aktif',
+            'balance' => '0.00',
+        ]);
+    }
 
     public function test_admin_can_update_customer_data_without_changing_role_or_balance(): void
     {
@@ -127,6 +158,71 @@ class UserProfileAccessTest extends TestCase
         $this->assertNotFalse($tableEnd);
         $this->assertNotFalse($editModal);
         $this->assertGreaterThan($tableEnd, $editModal);
+    }
+
+    public function test_admin_soft_deletes_customer_without_removing_financial_history(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $customer = User::factory()->create(['name' => 'Customer With History', 'balance' => '24500.00']);
+        $wasteType = WasteType::factory()->create();
+        $deposit = Deposit::query()->create([
+            'transaction_code' => 'DEP-HISTORY-001',
+            'user_id' => $customer->id,
+            'waste_type_id' => $wasteType->id,
+            'transaction_date' => '2026-12-01',
+            'weight' => '2.00',
+            'price_per_kg' => '5000.00',
+            'total_amount' => '10000.00',
+            'processed_by' => $admin->id,
+            'status' => 'berhasil',
+        ]);
+        $depositRequest = DepositRequest::factory()
+            ->for($customer, 'user')
+            ->for($wasteType, 'wasteType')
+            ->create();
+        $withdrawalRequest = WithdrawalRequest::query()->create([
+            'request_code' => 'WDR-HISTORY-001',
+            'user_id' => $customer->id,
+            'amount' => '3000.00',
+            'request_date' => now(),
+            'status' => 'menunggu',
+        ]);
+        $balanceTransaction = BalanceTransaction::query()->create([
+            'user_id' => $customer->id,
+            'type' => 'deposit',
+            'reference_id' => $deposit->id,
+            'reference_type' => Deposit::class,
+            'amount' => '10000.00',
+            'balance_before' => '14500.00',
+            'balance_after' => '24500.00',
+            'description' => 'Riwayat setoran nasabah.',
+            'created_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.users'))
+            ->assertOk()
+            ->assertSee('data-confirm-message="Hapus nasabah Customer With History?"', false);
+
+        $this->from(route('admin.users'))
+            ->actingAs($admin)
+            ->delete(route('admin.users.delete', $customer))
+            ->assertRedirect(route('admin.users'))
+            ->assertSessionHas('success');
+
+        $this->assertSoftDeleted('users', ['id' => $customer->id]);
+        $this->assertDatabaseHas('deposits', ['id' => $deposit->id, 'user_id' => $customer->id]);
+        $this->assertDatabaseHas('deposit_requests', ['id' => $depositRequest->id, 'user_id' => $customer->id]);
+        $this->assertDatabaseHas('withdrawal_requests', ['id' => $withdrawalRequest->id, 'user_id' => $customer->id]);
+        $this->assertDatabaseHas('balance_transactions', ['id' => $balanceTransaction->id, 'user_id' => $customer->id]);
+        $this->assertSame('24500.00', $customer->fresh()->balance);
+
+        $this->get(route('admin.users'))
+            ->assertOk()
+            ->assertDontSee($customer->name)
+            ->assertDontSee('Dihapus')
+            ->assertDontSee('Tidak dapat diedit')
+            ->assertViewHas('users', fn ($users): bool => $users->total() === 0);
     }
 
     public function test_invalid_customer_edit_keeps_the_selected_record_and_submitted_values(): void

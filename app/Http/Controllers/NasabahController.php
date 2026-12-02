@@ -2,33 +2,155 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Deposit;
+use App\Models\DepositRequest;
+use App\Models\User;
+use App\Models\WasteType;
+use App\Models\WithdrawalRequest;
+use App\Services\DepositRequestService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use App\Models\{Deposit,WithdrawalRequest,WasteType};
-use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class NasabahController extends Controller
 {
-    public function dashboard(Request $r){
-        $user=$r->user();
-        $deposits=Deposit::where('user_id',$user->id)->where('status','berhasil');
-        return view('nasabah.dashboard',['user'=>$user,'totalSetoran'=>(clone $deposits)->count(),'totalBerat'=>(float)(clone $deposits)->sum('weight'),'totalNilai'=>(float)(clone $deposits)->sum('total_amount'),'recent'=>(clone $deposits)->with('wasteType')->latest()->take(5)->get()]);
+    public function dashboard(Request $r)
+    {
+        $user = $r->user();
+        $deposits = Deposit::where('user_id', $user->id)->where('status', 'berhasil');
+        $recentDepositRequests = DepositRequest::query()
+            ->where('user_id', $user->id)
+            ->with('wasteType')
+            ->latest('request_date')
+            ->take(5)
+            ->get();
+
+        return view('nasabah.dashboard', ['user' => $user, 'totalSetoran' => (clone $deposits)->count(), 'totalBerat' => (float) (clone $deposits)->sum('weight'), 'totalNilai' => (float) (clone $deposits)->sum('total_amount'), 'recent' => (clone $deposits)->with('wasteType')->latest()->take(5)->get(), 'recentDepositRequests' => $recentDepositRequests]);
     }
-    public function wastes(){ return view('nasabah.wastes',['wastes'=>WasteType::where('status','aktif')->get()]); }
-    public function deposits(Request $r){
-        $query=Deposit::with('wasteType')->where('user_id',$r->user()->id)->when($r->search,fn($q,$s)=>$q->whereHas('wasteType',fn($w)=>$w->where('name','like',"%$s%")))->when($r->date,fn($q,$d)=>$q->whereDate('transaction_date',$d))->latest();
-        $deposits=$query->paginate(10)->withQueryString();
-        $summary=['weight'=>(float)Deposit::where('user_id',$r->user()->id)->where('status','berhasil')->sum('weight'),'value'=>(float)Deposit::where('user_id',$r->user()->id)->where('status','berhasil')->sum('total_amount')];
-        return view('nasabah.deposits',compact('deposits','summary'));
+
+    public function wastes()
+    {
+        return view('nasabah.wastes', ['wastes' => WasteType::where('status', 'aktif')->get()]);
     }
-    public function withdrawal(Request $r){
-        $requests=WithdrawalRequest::where('user_id',$r->user()->id)->latest()->paginate(10);
-        return view('nasabah.withdrawal',['requests'=>$requests,'user'=>$r->user()]);
+
+    public function depositRequests(Request $request): View
+    {
+        $depositRequests = DepositRequest::query()
+            ->where('user_id', $request->user()->id)
+            ->with('wasteType')
+            ->latest('request_date')
+            ->paginate(10);
+
+        return view('nasabah.deposit-requests.index', compact('depositRequests'));
     }
-    public function storeWithdrawal(Request $r){
-        $data=$r->validate(['amount'=>'required|numeric|min:100','notes'=>'nullable|max:1000']);
-        $user=$r->user();
-        if((float)$data['amount']>(float)$user->balance) return back()->withErrors(['amount'=>'Jumlah penarikan melebihi saldo tersedia.']);
-        WithdrawalRequest::create(['request_code'=>'REQ-'.now()->format('YmdHis').'-'.rand(100,999),'user_id'=>$user->id,'amount'=>$data['amount'],'request_date'=>now(),'status'=>'menunggu','notes'=>$data['notes']??null]);
-        return back()->with('success','Pengajuan penarikan berhasil dikirim.');
+
+    public function createDepositRequest(): View
+    {
+        $wastes = WasteType::query()->where('status', 'aktif')->orderBy('name')->get();
+
+        return view('nasabah.deposit-requests.create', compact('wastes'));
+    }
+
+    public function storeDepositRequest(Request $request, DepositRequestService $depositRequestService): RedirectResponse
+    {
+        $data = $request->validate([
+            'waste_type_id' => ['required', 'integer', 'exists:waste_types,id'],
+            'estimated_weight' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+            'customer_note' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $customer = $request->user();
+
+        abort_unless($customer instanceof User, 403);
+
+        $depositRequestService->submit(
+            $customer,
+            (int) $data['waste_type_id'],
+            (string) $data['estimated_weight'],
+            $data['customer_note'] ?? null,
+        );
+
+        return redirect()
+            ->route('nasabah.deposit-requests.index')
+            ->with('success', 'Pengajuan setoran berhasil dikirim dan menunggu verifikasi admin.');
+    }
+
+    public function showDepositRequest(Request $request, DepositRequest $depositRequest): View
+    {
+        $this->ensureDepositRequestOwner($request, $depositRequest);
+        $depositRequest->load(['wasteType', 'verifier', 'deposit']);
+
+        return view('nasabah.deposit-requests.show', compact('depositRequest'));
+    }
+
+    public function editDepositRequest(Request $request, DepositRequest $depositRequest): View
+    {
+        $this->ensureDepositRequestOwner($request, $depositRequest);
+        abort_unless($depositRequest->status === DepositRequest::STATUS_REVISION, 403);
+
+        $depositRequest->load('wasteType');
+        $wastes = WasteType::query()->where('status', 'aktif')->orderBy('name')->get();
+
+        return view('nasabah.deposit-requests.edit', compact('depositRequest', 'wastes'));
+    }
+
+    public function updateDepositRequest(
+        Request $request,
+        DepositRequest $depositRequest,
+        DepositRequestService $depositRequestService,
+    ): RedirectResponse {
+        $this->ensureDepositRequestOwner($request, $depositRequest);
+        $data = $request->validate([
+            'waste_type_id' => ['required', 'integer', 'exists:waste_types,id'],
+            'estimated_weight' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+            'customer_note' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $customer = $request->user();
+
+        abort_unless($customer instanceof User, 403);
+
+        $depositRequestService->revise(
+            $depositRequest,
+            $customer,
+            (int) $data['waste_type_id'],
+            (string) $data['estimated_weight'],
+            $data['customer_note'] ?? null,
+        );
+
+        return redirect()
+            ->route('nasabah.deposit-requests.show', $depositRequest)
+            ->with('success', 'Pengajuan diperbarui dan dikirim kembali untuk verifikasi.');
+    }
+
+    private function ensureDepositRequestOwner(Request $request, DepositRequest $depositRequest): void
+    {
+        abort_unless($depositRequest->user_id === $request->user()->id, 404);
+    }
+
+    public function deposits(Request $r)
+    {
+        $query = Deposit::with('wasteType')->where('user_id', $r->user()->id)->when($r->search, fn ($q, $s) => $q->whereHas('wasteType', fn ($w) => $w->where('name', 'like', "%$s%")))->when($r->date, fn ($q, $d) => $q->whereDate('transaction_date', $d))->latest();
+        $deposits = $query->paginate(10)->withQueryString();
+        $summary = ['weight' => (float) Deposit::where('user_id', $r->user()->id)->where('status', 'berhasil')->sum('weight'), 'value' => (float) Deposit::where('user_id', $r->user()->id)->where('status', 'berhasil')->sum('total_amount')];
+
+        return view('nasabah.deposits', compact('deposits', 'summary'));
+    }
+
+    public function withdrawal(Request $r)
+    {
+        $requests = WithdrawalRequest::where('user_id', $r->user()->id)->latest()->paginate(10);
+
+        return view('nasabah.withdrawal', ['requests' => $requests, 'user' => $r->user()]);
+    }
+
+    public function storeWithdrawal(Request $r)
+    {
+        $data = $r->validate(['amount' => 'required|numeric|min:100', 'notes' => 'nullable|max:1000']);
+        $user = $r->user();
+        if ((float) $data['amount'] > (float) $user->balance) {
+            return back()->withErrors(['amount' => 'Jumlah penarikan melebihi saldo tersedia.']);
+        }
+        WithdrawalRequest::create(['request_code' => 'REQ-'.now()->format('YmdHis').'-'.rand(100, 999), 'user_id' => $user->id, 'amount' => $data['amount'], 'request_date' => now(), 'status' => 'menunggu', 'notes' => $data['notes'] ?? null]);
+
+        return back()->with('success', 'Pengajuan penarikan berhasil dikirim.');
     }
 }
