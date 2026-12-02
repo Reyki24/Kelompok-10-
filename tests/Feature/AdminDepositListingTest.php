@@ -29,6 +29,7 @@ class AdminDepositListingTest extends TestCase
         $this->createDeposit($admin, $budi, $wasteType, 'DEP-BUDI-ONE', '2026-12-01', '4.00', '20000.00', 'berhasil');
 
         $response = $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.deposits', [
                 'search' => 'Siti',
                 'date' => '2026-12-01',

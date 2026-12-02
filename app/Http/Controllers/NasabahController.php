@@ -16,6 +16,10 @@ class NasabahController extends Controller
 {
     public function dashboard(Request $r)
     {
+        if ($shell = $this->asyncShell($r, 'Dashboard Nasabah', 'Dashboard', 'customer-dashboard')) {
+            return $shell;
+        }
+
         $user = $r->user();
         $deposits = Deposit::where('user_id', $user->id)->where('status', 'berhasil');
         $recentDepositRequests = DepositRequest::query()
@@ -28,13 +32,21 @@ class NasabahController extends Controller
         return view('nasabah.dashboard', ['user' => $user, 'totalSetoran' => (clone $deposits)->count(), 'totalBerat' => (float) (clone $deposits)->sum('weight'), 'totalNilai' => (float) (clone $deposits)->sum('total_amount'), 'recent' => (clone $deposits)->with('wasteType')->latest()->take(5)->get(), 'recentDepositRequests' => $recentDepositRequests]);
     }
 
-    public function wastes()
+    public function wastes(Request $request)
     {
+        if ($shell = $this->asyncShell($request, 'Informasi Harga Sampah', 'Harga Sampah', 'cards')) {
+            return $shell;
+        }
+
         return view('nasabah.wastes', ['wastes' => WasteType::where('status', 'aktif')->get()]);
     }
 
     public function depositRequests(Request $request): View
     {
+        if ($shell = $this->asyncShell($request, 'Pengajuan Setoran', 'Pengajuan Setoran', 'table')) {
+            return $shell;
+        }
+
         $depositRequests = DepositRequest::query()
             ->where('user_id', $request->user()->id)
             ->with('wasteType')
@@ -44,8 +56,12 @@ class NasabahController extends Controller
         return view('nasabah.deposit-requests.index', compact('depositRequests'));
     }
 
-    public function createDepositRequest(): View
+    public function createDepositRequest(Request $request): View
     {
+        if ($shell = $this->asyncShell($request, 'Ajukan Setoran', 'Ajukan Setoran', 'form')) {
+            return $shell;
+        }
+
         $wastes = WasteType::query()->where('status', 'aktif')->orderBy('name')->get();
 
         return view('nasabah.deposit-requests.create', compact('wastes'));
@@ -77,6 +93,11 @@ class NasabahController extends Controller
     public function showDepositRequest(Request $request, DepositRequest $depositRequest): View
     {
         $this->ensureDepositRequestOwner($request, $depositRequest);
+
+        if ($shell = $this->asyncShell($request, 'Detail Pengajuan Setoran', 'Detail Pengajuan', 'detail')) {
+            return $shell;
+        }
+
         $depositRequest->load(['wasteType', 'verifier', 'deposit']);
 
         return view('nasabah.deposit-requests.show', compact('depositRequest'));
@@ -86,6 +107,10 @@ class NasabahController extends Controller
     {
         $this->ensureDepositRequestOwner($request, $depositRequest);
         abort_unless($depositRequest->status === DepositRequest::STATUS_REVISION, 403);
+
+        if ($shell = $this->asyncShell($request, 'Perbaiki Pengajuan Setoran', 'Pengajuan Setoran', 'form')) {
+            return $shell;
+        }
 
         $depositRequest->load('wasteType');
         $wastes = WasteType::query()->where('status', 'aktif')->orderBy('name')->get();
@@ -128,6 +153,10 @@ class NasabahController extends Controller
 
     public function deposits(Request $r)
     {
+        if ($shell = $this->asyncShell($r, 'Riwayat Setoran', 'Riwayat Setoran', 'history')) {
+            return $shell;
+        }
+
         $query = Deposit::with('wasteType')->where('user_id', $r->user()->id)->when($r->search, fn ($q, $s) => $q->whereHas('wasteType', fn ($w) => $w->where('name', 'like', "%$s%")))->when($r->date, fn ($q, $d) => $q->whereDate('transaction_date', $d))->latest();
         $deposits = $query->paginate(10)->withQueryString();
         $summary = ['weight' => (float) Deposit::where('user_id', $r->user()->id)->where('status', 'berhasil')->sum('weight'), 'value' => (float) Deposit::where('user_id', $r->user()->id)->where('status', 'berhasil')->sum('total_amount')];
@@ -137,6 +166,10 @@ class NasabahController extends Controller
 
     public function withdrawal(Request $r)
     {
+        if ($shell = $this->asyncShell($r, 'Penarikan Saldo', 'Penarikan Saldo', 'withdrawal')) {
+            return $shell;
+        }
+
         $requests = WithdrawalRequest::where('user_id', $r->user()->id)->latest()->paginate(10);
 
         return view('nasabah.withdrawal', ['requests' => $requests, 'user' => $r->user()]);

@@ -148,7 +148,9 @@ class UserProfileAccessTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $customer = User::factory()->create();
 
-        $response = $this->actingAs($admin)->get(route('admin.users'));
+        $response = $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
+            ->get(route('admin.users'));
         $response->assertOk();
 
         $html = $response->getContent();
@@ -200,6 +202,7 @@ class UserProfileAccessTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.users'))
             ->assertOk()
             ->assertSee('data-confirm-message="Hapus nasabah Customer With History?"', false);
@@ -217,7 +220,8 @@ class UserProfileAccessTest extends TestCase
         $this->assertDatabaseHas('balance_transactions', ['id' => $balanceTransaction->id, 'user_id' => $customer->id]);
         $this->assertSame('24500.00', $customer->fresh()->balance);
 
-        $this->get(route('admin.users'))
+        $this->withHeader('X-Async-Component', 'true')
+            ->get(route('admin.users'))
             ->assertOk()
             ->assertDontSee($customer->name)
             ->assertDontSee('Dihapus')
@@ -245,7 +249,8 @@ class UserProfileAccessTest extends TestCase
             ->assertSessionHasErrors('email')
             ->assertSessionHas('_old_input._edit_user_id', $customer->id);
 
-        $this->get(route('admin.users'))
+        $this->withHeader('X-Async-Component', 'true')
+            ->get(route('admin.users'))
             ->assertOk()
             ->assertSee('id="editUser-'.$customer->id.'"', false)
             ->assertSee('value="'.$anotherCustomer->email.'"', false);
@@ -260,7 +265,9 @@ class UserProfileAccessTest extends TestCase
             'status' => 'aktif',
         ]);
 
-        $response = $this->actingAs($admin)->get(route('admin.wastes'));
+        $response = $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
+            ->get(route('admin.wastes'));
         $response->assertOk();
 
         $html = $response->getContent();

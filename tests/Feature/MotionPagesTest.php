@@ -15,6 +15,7 @@ class MotionPagesTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('data-count-up', false)
@@ -26,6 +27,7 @@ class MotionPagesTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.deposits'))
             ->assertOk()
             ->assertSee('data-deposit-form', false)
@@ -37,9 +39,22 @@ class MotionPagesTest extends TestCase
         $nasabah = User::factory()->create(['role' => 'nasabah']);
 
         $this->actingAs($nasabah)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('nasabah.dashboard'))
             ->assertOk()
             ->assertSee('Belum ada setoran')
             ->assertSee('data-count-up', false);
+    }
+
+    public function test_login_page_renders_recyclehub_branding_and_existing_login_controls(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('login-visual', false)
+            ->assertSee('Kelola Sampah,')
+            ->assertSee('Ciptakan Nilai')
+            ->assertSee('data-password-toggle', false)
+            ->assertSee('name="remember"', false)
+            ->assertSee(route('register'));
     }
 }

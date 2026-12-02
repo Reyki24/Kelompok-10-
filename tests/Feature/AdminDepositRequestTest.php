@@ -39,6 +39,7 @@ class AdminDepositRequestTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.deposit-requests.index', [
                 'search' => 'Siti',
                 'date' => '2026-12-01',
@@ -52,6 +53,7 @@ class AdminDepositRequestTest extends TestCase
             ->assertDontSee('REQ-BUDI-OTHER-CUSTOMER');
 
         $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.deposit-requests.index', ['search' => 'REQ-SITI-MATCH']))
             ->assertOk()
             ->assertSee('REQ-SITI-MATCH');
@@ -198,6 +200,7 @@ class AdminDepositRequestTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.deposit-requests.show', $depositRequest))
             ->assertOk()
             ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)

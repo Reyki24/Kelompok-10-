@@ -84,6 +84,7 @@ class NasabahDepositRequestTest extends TestCase
         $otherRequest = $this->createRequest($otherCustomer, $wasteType);
 
         $this->actingAs($customer)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('nasabah.dashboard'))
             ->assertOk()
             ->assertSee('Riwayat Pengajuan')

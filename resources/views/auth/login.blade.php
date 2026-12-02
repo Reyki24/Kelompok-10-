@@ -1,11 +1,37 @@
 @extends('layouts.auth')
 @section('title','Login - RecycleHub')
 @section('content')
-<section class="auth-visual">
-    <a class="auth-brand" href="{{ route('login') }}" aria-label="RecycleHub"><i class="bi bi-recycle" aria-hidden="true"></i><strong>RecycleHub</strong></a>
-    <h2>Sistem Informasi<br>Bank Sampah</h2>
-    <p>Kelola setoran dan tabungan sampah dengan mudah.</p>
-    <div class="bins" aria-hidden="true"><i class="bi bi-bottle"></i><i class="bi bi-box-seam"></i><i class="bi bi-can"></i></div>
+<section class="auth-visual login-visual" aria-labelledby="loginHeroTitle">
+    <div class="login-visual-inner">
+        <a class="auth-brand" href="{{ route('login') }}" aria-label="RecycleHub">
+            <span class="auth-brand-mark"><i class="bi bi-recycle" aria-hidden="true"></i></span>
+            <strong>RecycleHub</strong>
+        </a>
+
+        <div class="login-hero-copy">
+            <span class="login-hero-kicker"><i class="bi bi-leaf-fill" aria-hidden="true"></i> Bank sampah digital</span>
+            <h2 id="loginHeroTitle">Kelola Sampah,<br><span>Ciptakan Nilai</span></h2>
+            <p>Kelola pengajuan, transaksi, dan saldo bank sampah Anda dengan mudah dan transparan.</p>
+            <div class="login-feature-list">
+                <span><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Setoran tercatat</span>
+                <span><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Saldo transparan</span>
+            </div>
+        </div>
+
+        <p class="login-visual-footer">
+            <i class="bi bi-globe-asia-australia" aria-hidden="true"></i>
+            Bersama menjaga lingkungan tetap lestari
+        </p>
+    </div>
+
+    <div class="login-illustration" aria-hidden="true">
+        <div class="login-illustration-orbit"></div>
+        <div class="login-illustration-core"><i class="bi bi-recycle"></i></div>
+        <i class="bi bi-leaf-fill login-illustration-leaf login-illustration-leaf-one"></i>
+        <i class="bi bi-leaf-fill login-illustration-leaf login-illustration-leaf-two"></i>
+        <i class="bi bi-flower1 login-illustration-flower"></i>
+        <div class="login-illustration-tag"><i class="bi bi-arrow-repeat"></i> Sampah bernilai</div>
+    </div>
 </section>
 <section class="auth-card-wrap">
     <form class="auth-card" method="post" action="{{ route('login') }}" data-motion-form>

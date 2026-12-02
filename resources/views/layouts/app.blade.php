@@ -52,9 +52,36 @@
       </nav>
       <h1>@yield('header')</h1>
     </div>
-    <div class="profile-chip"><span>{{ strtoupper(substr(auth()->user()->name,0,1)) }}</span><div><strong>{{ auth()->user()->name }}</strong><small>{{ ucfirst(auth()->user()->role) }}</small></div></div>
+    <div class="profile-chip">
+      @if (auth()->user()->profile_photo)
+        <img
+          src="{{ asset('storage/'.auth()->user()->profile_photo) }}"
+          data-original-src="{{ asset('storage/'.auth()->user()->profile_photo) }}"
+          data-profile-photo-preview
+          alt="Foto profil {{ auth()->user()->name }}"
+        >
+        <span data-profile-photo-fallback hidden>{{ strtoupper(substr(auth()->user()->name,0,1)) }}</span>
+      @else
+        <img data-original-src="" data-profile-photo-preview alt="Foto profil {{ auth()->user()->name }}" hidden>
+        <span data-profile-photo-fallback>{{ strtoupper(substr(auth()->user()->name,0,1)) }}</span>
+      @endif
+      <div><strong>{{ auth()->user()->name }}</strong><small>{{ ucfirst(auth()->user()->role) }}</small></div>
+    </div>
   </header>
   <main class="content">@yield('content')</main>
+  <div id="async-skeleton-templates" hidden aria-hidden="true">
+    <template data-skeleton-template="dashboard"><x-skeleton-screen variant="dashboard" /></template>
+    <template data-skeleton-template="customer-dashboard"><x-skeleton-screen variant="customer-dashboard" /></template>
+    <template data-skeleton-template="transactions"><x-skeleton-screen variant="transactions" /></template>
+    <template data-skeleton-template="history"><x-skeleton-screen variant="history" /></template>
+    <template data-skeleton-template="report"><x-skeleton-screen variant="report" /></template>
+    <template data-skeleton-template="withdrawal"><x-skeleton-screen variant="withdrawal" /></template>
+    <template data-skeleton-template="table"><x-skeleton-screen variant="table" /></template>
+    <template data-skeleton-template="cards"><x-skeleton-screen variant="cards" /></template>
+    <template data-skeleton-template="form"><x-skeleton-screen variant="form" /></template>
+    <template data-skeleton-template="profile"><x-skeleton-screen variant="profile" /></template>
+    <template data-skeleton-template="detail"><x-skeleton-screen variant="detail" /></template>
+  </div>
 </div>
 <button class="sidebar-backdrop" type="button" aria-label="Tutup navigasi" aria-hidden="true" tabindex="-1" inert></button>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -63,5 +90,5 @@
 <script src="{{ asset('js/motion.js') }}" defer></script>
 @if(session('success'))<script>Swal.fire({toast:true,position:'top-end',icon:'success',title:@json(session('success')),showConfirmButton:false,timer:3000,customClass:{popup:'rh-toast'},didOpen:toast=>{toast.setAttribute('role','status');toast.setAttribute('aria-live','polite')}})</script>@endif
 @if($errors->any())<script>Swal.fire({toast:true,position:'top-end',icon:'error',title:@json($errors->first()),showConfirmButton:false,timer:4000,customClass:{popup:'rh-toast'},didOpen:toast=>{toast.setAttribute('role','alert');toast.setAttribute('aria-live','assertive')}})</script>@endif
-@yield('scripts')
+<div id="async-page-scripts" hidden>@yield('scripts')</div>
 </body></html>

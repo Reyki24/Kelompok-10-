@@ -20,6 +20,7 @@ class AdminReportTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
 
         $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.reports'))
             ->assertOk()
             ->assertSee('Laporan Transaksi');
@@ -67,13 +68,15 @@ class AdminReportTest extends TestCase
         $wasteType->delete();
 
         $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.reports'))
             ->assertOk()
             ->assertSee('Setoran')
             ->assertSee('Deleted History Customer')
             ->assertSee('Historical Plastic');
 
-        $this->get(route('admin.deposits'))
+        $this->withHeader('X-Async-Component', 'true')
+            ->get(route('admin.deposits'))
             ->assertOk()
             ->assertSee('DEP-HISTORICAL-001')
             ->assertSee('Deleted History Customer')

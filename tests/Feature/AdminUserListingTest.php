@@ -27,6 +27,7 @@ class AdminUserListingTest extends TestCase
 
         foreach ([$customer->name, $customer->username, $customer->email] as $searchTerm) {
             $this->actingAs($admin)
+                ->withHeader('X-Async-Component', 'true')
                 ->get(route('admin.users', ['search' => $searchTerm]))
                 ->assertOk()
                 ->assertSee($customer->name)
@@ -52,6 +53,7 @@ class AdminUserListingTest extends TestCase
         $deletedInactiveCustomer->delete();
 
         $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.users', ['status' => 'aktif']))
             ->assertOk()
             ->assertSee($activeCustomer->name)
@@ -75,6 +77,7 @@ class AdminUserListingTest extends TestCase
         $deletedCustomers->each->delete();
 
         $response = $this->actingAs($admin)
+            ->withHeader('X-Async-Component', 'true')
             ->get(route('admin.users', ['page' => 2]));
 
         $response->assertOk()

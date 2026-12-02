@@ -188,13 +188,13 @@
 @section('scripts')
     @if($errors->any() && old('_edit_waste_id'))
         <script>
-            document.addEventListener('DOMContentLoaded', () => {
-                const modal = document.getElementById(@json('editWaste-'.old('_edit_waste_id')));
+            (() => {
+            const modal = document.getElementById(@json('editWaste-'.old('_edit_waste_id')));
 
-                if (modal) {
-                    bootstrap.Modal.getOrCreateInstance(modal).show();
-                }
-            });
+            if (modal) {
+                bootstrap.Modal.getOrCreateInstance(modal).show();
+            }
+            })();
         </script>
     @endif
 @endsection

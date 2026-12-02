@@ -233,13 +233,13 @@
 @section('scripts')
     @if($errors->any() && old('_edit_user_id'))
         <script>
-            document.addEventListener('DOMContentLoaded', () => {
-                const modal = document.getElementById(@json('editUser-'.old('_edit_user_id')));
+            (() => {
+            const modal = document.getElementById(@json('editUser-'.old('_edit_user_id')));
 
-                if (modal) {
-                    bootstrap.Modal.getOrCreateInstance(modal).show();
-                }
-            });
+            if (modal) {
+                bootstrap.Modal.getOrCreateInstance(modal).show();
+            }
+            })();
         </script>
     @endif
 @endsection

@@ -17,24 +17,76 @@ use Illuminate\View\View;
 
 class AdminController extends Controller
 {
-    public function dashboard()
+    public function dashboard(Request $request): View
     {
+        $validated = $request->validate([
+            'period' => ['sometimes', 'in:year,six_months,three_months'],
+        ]);
+        if ($shell = $this->asyncShell($request, 'Dashboard Admin', 'Dashboard', 'dashboard')) {
+            return $shell;
+        }
+
+        $period = $validated['period'] ?? 'year';
+        $periodOptions = [
+            'year' => 'Tahun ini',
+            'six_months' => '6 bulan terakhir',
+            'three_months' => '3 bulan terakhir',
+        ];
+        $today = now();
+        $currentMonth = $today->copy()->startOfMonth();
+        $periodStart = match ($period) {
+            'six_months' => $currentMonth->copy()->subMonths(5),
+            'three_months' => $currentMonth->copy()->subMonths(2),
+            default => $today->copy()->startOfYear(),
+        };
         $monthExpression = DB::connection()->getDriverName() === 'sqlite'
             ? "CAST(strftime('%m', transaction_date) AS INTEGER)"
             : 'MONTH(transaction_date)';
-        $monthly = Deposit::selectRaw($monthExpression.' as month, SUM(total_amount) as total')->whereYear('transaction_date', now()->year)->where('status', 'berhasil')->groupBy('month')->pluck('total', 'month');
+        $monthly = Deposit::query()
+            ->selectRaw($monthExpression.' as month, SUM(total_amount) as total')
+            ->whereBetween('transaction_date', [$periodStart->toDateString(), $today->toDateString()])
+            ->where('status', 'berhasil')
+            ->groupBy('month')
+            ->pluck('total', 'month');
         $labels = [];
         $data = [];
-        for ($m = 1; $m <= 12; $m++) {
-            $labels[] = now()->month($m)->locale('id')->shortMonthName;
-            $data[] = (float) ($monthly[$m] ?? 0);
-        }
+        for ($month = $periodStart->copy(); $month->lte($currentMonth); $month->addMonth()) {
+            $monthNumber = (int) $month->format('n');
+            $label = $month->copy()->locale('id')->shortMonthName;
 
-        return view('admin.dashboard', ['totalNasabah' => User::where('role', 'nasabah')->whereNull('deleted_at')->count(), 'totalSetoran' => Deposit::where('status', 'berhasil')->count(), 'pending' => WithdrawalRequest::where('status', 'menunggu')->count(), 'pendingDepositRequests' => DepositRequest::whereIn('status', [DepositRequest::STATUS_WAITING, DepositRequest::STATUS_REVISION])->count(), 'totalSaldo' => User::where('role', 'nasabah')->sum('balance'), 'recent' => Deposit::with(['user', 'wasteType'])->latest()->take(5)->get(), 'labels' => $labels, 'chartData' => $data]);
+            if ($month->year !== $today->year) {
+                $label .= ' '.$month->format('y');
+            }
+
+            $labels[] = $label;
+            $data[] = (float) ($monthly[$monthNumber] ?? 0);
+        }
+        $recent = Deposit::with(['user', 'wasteType'])
+            ->latest('transaction_date')
+            ->latest('id')
+            ->take(5)
+            ->get();
+
+        return view('admin.dashboard', [
+            'totalNasabah' => User::where('role', 'nasabah')->whereNull('deleted_at')->count(),
+            'totalSetoran' => Deposit::where('status', 'berhasil')->count(),
+            'pending' => WithdrawalRequest::where('status', 'menunggu')->count(),
+            'pendingDepositRequests' => DepositRequest::whereIn('status', [DepositRequest::STATUS_WAITING, DepositRequest::STATUS_REVISION])->count(),
+            'totalSaldo' => User::where('role', 'nasabah')->sum('balance'),
+            'recent' => $recent,
+            'labels' => $labels,
+            'chartData' => $data,
+            'period' => $period,
+            'periodOptions' => $periodOptions,
+        ]);
     }
 
     public function users(Request $r)
     {
+        if ($shell = $this->asyncShell($r, 'Data Nasabah', 'Data Nasabah', 'table')) {
+            return $shell;
+        }
+
         $users = User::query()
             ->where('role', 'nasabah')
             ->when($r->search, fn ($query, $search) => $query->where(
@@ -87,6 +139,10 @@ class AdminController extends Controller
 
     public function wastes(Request $r)
     {
+        if ($shell = $this->asyncShell($r, 'Jenis & Harga Sampah', 'Jenis & Harga Sampah', 'table')) {
+            return $shell;
+        }
+
         $wastes = WasteType::withTrashed()->when($r->search, fn ($q, $s) => $q->where('name', 'like', "%$s%"))->latest()->paginate(10)->withQueryString();
 
         return view('admin.wastes', compact('wastes'));
@@ -118,6 +174,10 @@ class AdminController extends Controller
 
     public function deposits(Request $r)
     {
+        if ($shell = $this->asyncShell($r, 'Transaksi Setoran', 'Transaksi Setoran', 'transactions')) {
+            return $shell;
+        }
+
         $depositQuery = Deposit::query()
             ->when($r->filled('search'), fn ($query) => $query->whereHas(
                 'user',
@@ -209,6 +269,10 @@ class AdminController extends Controller
             'status' => ['nullable', 'in:menunggu_verifikasi,menunggu_revisi,disetujui,ditolak,selesai'],
         ]);
 
+        if ($shell = $this->asyncShell($request, 'Verifikasi Pengajuan Setoran', 'Verifikasi Setoran', 'table')) {
+            return $shell;
+        }
+
         $requests = DepositRequest::query()
             ->with(['user', 'wasteType'])
             ->when($filters['search'] ?? null, function ($query, string $search): void {
@@ -226,8 +290,12 @@ class AdminController extends Controller
         return view('admin.deposit-requests.index', compact('requests'));
     }
 
-    public function showDepositRequest(DepositRequest $depositRequest): View
+    public function showDepositRequest(Request $request, DepositRequest $depositRequest): View
     {
+        if ($shell = $this->asyncShell($request, 'Verifikasi Pengajuan Setoran', 'Detail Verifikasi', 'detail')) {
+            return $shell;
+        }
+
         $depositRequest->load(['user', 'wasteType', 'verifier', 'deposit']);
 
         return view('admin.deposit-requests.show', compact('depositRequest'));
@@ -285,6 +353,10 @@ class AdminController extends Controller
 
     public function withdrawals(Request $r)
     {
+        if ($shell = $this->asyncShell($r, 'Penarikan Saldo', 'Penarikan Saldo', 'table')) {
+            return $shell;
+        }
+
         $requests = WithdrawalRequest::with('user')->when($r->status, fn ($q, $s) => $q->where('status', $s))->when($r->date, fn ($q, $d) => $q->whereDate('request_date', $d))->latest()->paginate(10)->withQueryString();
 
         return view('admin.withdrawals', compact('requests'));
@@ -322,6 +394,10 @@ class AdminController extends Controller
 
     public function reports(Request $r)
     {
+        if ($shell = $this->asyncShell($r, 'Laporan Transaksi', 'Laporan', 'report')) {
+            return $shell;
+        }
+
         $deposits = Deposit::with(['user', 'wasteType'])->where('status', 'berhasil')->when($r->start, fn ($q, $d) => $q->whereDate('transaction_date', '>=', $d))->when($r->end, fn ($q, $d) => $q->whereDate('transaction_date', '<=', $d))->latest()->get();
         $withdrawals = Withdrawal::with('user')->when($r->start, fn ($q, $d) => $q->whereDate('transaction_date', '>=', $d))->when($r->end, fn ($q, $d) => $q->whereDate('transaction_date', '<=', $d))->latest()->get();
         $users = User::where('role', 'nasabah')->get();
