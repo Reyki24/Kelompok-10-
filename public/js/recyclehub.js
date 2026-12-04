@@ -182,10 +182,18 @@
         const content = targetRegion.querySelector('[data-async-content]');
         const error = targetRegion.querySelector('[data-async-error]');
 
-        targetRegion.setAttribute('aria-busy', String(state === 'loading'));
+        const isLoading = state === 'delay' || state === 'loading';
+        const hasLoadedContent = targetRegion.dataset.loaded === 'true';
+        targetRegion.setAttribute('aria-busy', String(isLoading));
         skeleton.hidden = state !== 'loading';
-        content.hidden = state !== 'success' && !(state === 'error' && targetRegion.dataset.loaded === 'true');
+        content.hidden = state !== 'success'
+            && !(state === 'delay' && hasLoadedContent)
+            && !(state === 'error' && hasLoadedContent);
         error.hidden = state !== 'error';
+
+        if (state === 'success' || state === 'error') {
+            targetRegion.style.minHeight = '';
+        }
     };
 
     const loadPageScripts = async (parsedDocument) => {
@@ -201,11 +209,12 @@
                 const script = document.createElement('script');
                 script.src = sourceScript.src;
                 script.async = false;
-                const load = new Promise((resolve) => {
+                const load = new Promise((resolve, reject) => {
                     script.addEventListener('load', resolve, { once: true });
                     script.addEventListener('error', () => {
-                        console.error(`Unable to load page script: ${sourceScript.src}`);
-                        resolve();
+                        scriptLoads.delete(sourceScript.src);
+                        script.remove();
+                        reject(new Error(`Unable to load page script: ${sourceScript.src}`));
                     }, { once: true });
                 });
                 scriptLoads.set(sourceScript.src, load);
@@ -308,9 +317,28 @@
         const requestController = new AbortController();
         const currentRequestVersion = ++requestVersion;
         activeRequest = requestController;
+        let skeletonTimer;
+        const clearLoadingTimers = () => {
+            window.clearTimeout(skeletonTimer);
+        };
+
         targetRegion.dispatchEvent(new CustomEvent('recyclehub:before-content-load', { bubbles: true }));
         applySkeletonForUrl(targetRegion, url);
-        setRegionState(targetRegion, 'loading');
+        const skeleton = targetRegion.querySelector('[data-async-skeleton]');
+        const currentHeight = targetRegion.getBoundingClientRect().height;
+        const wasSkeletonHidden = skeleton.hidden;
+        skeleton.hidden = false;
+        const skeletonHeight = skeleton.getBoundingClientRect().height;
+        skeleton.hidden = wasSkeletonHidden;
+        targetRegion.style.minHeight = `${Math.ceil(Math.max(currentHeight, skeletonHeight))}px`;
+        setRegionState(targetRegion, 'delay');
+        skeletonTimer = window.setTimeout(() => {
+            if (currentRequestVersion !== requestVersion) {
+                return;
+            }
+
+            setRegionState(targetRegion, 'loading');
+        }, 80);
 
         try {
             const response = await fetch(url, {
@@ -381,6 +409,7 @@
             console.error('Unable to load page content.', error);
             setRegionState(targetRegion, 'error');
         } finally {
+            clearLoadingTimers();
             if (currentRequestVersion === requestVersion) {
                 activeRequest = null;
             }
@@ -414,6 +443,10 @@
             }
 
             const target = new URL(link.href, window.location.href);
+            if (target.href === window.location.href) {
+                return;
+            }
+
             if (target.origin !== window.location.origin || target.hash && target.pathname === window.location.pathname) {
                 return;
             }

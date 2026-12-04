@@ -8,12 +8,15 @@ use App\Models\User;
 use App\Models\WasteType;
 use App\Models\Withdrawal;
 use App\Models\WithdrawalRequest;
+use App\Services\AdminReportService;
 use App\Services\BalanceService;
 use App\Services\DepositRequestService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
 {
@@ -392,18 +395,146 @@ class AdminController extends Controller
         return back()->with('success', 'Penarikan ditolak.');
     }
 
-    public function reports(Request $r)
+    public function reports(Request $r, AdminReportService $reportService): View|StreamedResponse
     {
-        if ($shell = $this->asyncShell($r, 'Laporan Transaksi', 'Laporan', 'report')) {
+        $filters = $r->validate([
+            'start' => ['nullable', 'date_format:Y-m-d'],
+            'end' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start'],
+            'jenis' => ['nullable', 'in:setoran,penarikan'],
+            'waste_type_id' => ['nullable', 'integer', 'exists:waste_types,id'],
+            'status' => ['nullable', 'in:menunggu,diproses,berhasil,ditolak,dibatalkan'],
+            'kategori' => ['nullable', 'in:semua,setoran,penarikan,mutasi,pengelolaan'],
+            'search' => ['nullable', 'string', 'max:100'],
+            'format' => ['nullable', 'in:print,excel'],
+        ]);
+        $filters['kategori'] = $filters['kategori'] ?? 'semua';
+        $reportTitle = $reportService->reportTitle($filters['kategori']);
+        $period = $this->reportPeriod($filters);
+
+        if (($filters['format'] ?? null) === 'excel') {
+            $summary = $reportService->summary($filters);
+            $filename = 'recyclehub-laporan-'.$filters['kategori'].'.csv';
+
+            return response()->streamDownload(function () use ($reportService, $filters, $reportTitle, $period, $summary): void {
+                $output = fopen('php://output', 'w');
+
+                if ($output === false) {
+                    throw new \RuntimeException('Tidak dapat membuka aliran ekspor laporan.');
+                }
+
+                fwrite($output, "\xEF\xBB\xBF");
+                $this->writeReportCsvRow($output, ['RecycleHub']);
+                $this->writeReportCsvRow($output, [$reportTitle]);
+                $this->writeReportCsvRow($output, ['Periode', $period]);
+                $this->writeReportCsvRow($output, ['Dibuat pada', now()->format('d/m/Y H:i')]);
+                $this->writeReportCsvRow($output, ['Total Setoran', $summary['deposit']]);
+                $this->writeReportCsvRow($output, ['Total Penarikan', $summary['withdrawal']]);
+                $this->writeReportCsvRow($output, ['Total Berat (kg)', $summary['weight']]);
+                $this->writeReportCsvRow($output, ['Jumlah Transaksi', $summary['count']]);
+                $this->writeReportCsvRow($output, []);
+                $this->writeReportCsvRow($output, [
+                    'Tanggal',
+                    'Kode Transaksi',
+                    'Jenis Transaksi',
+                    'Nama Nasabah',
+                    'Jenis Sampah',
+                    'Berat Aktual (kg)',
+                    'Total Transaksi',
+                    'Status',
+                    'Detail',
+                ]);
+
+                $rows = $reportService->rows($filters)
+                    ->orderByDesc('report_date')
+                    ->orderByDesc('record_id')
+                    ->cursor();
+
+                foreach ($rows as $row) {
+                    $this->writeReportCsvRow($output, [
+                        Carbon::parse($row->report_date)->format('d/m/Y H:i'),
+                        $this->spreadsheetSafeText((string) $row->transaction_code),
+                        $this->spreadsheetSafeText($row->transaction_type),
+                        $this->spreadsheetSafeText($row->customer_name),
+                        $this->spreadsheetSafeText($row->waste_type_name ?? '-'),
+                        $row->weight ?? '-',
+                        $row->amount ?? '-',
+                        ucfirst($row->status),
+                        $this->spreadsheetSafeText($row->details ?? ''),
+                    ]);
+                }
+
+                fclose($output);
+            }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        if (($filters['format'] ?? null) === 'print') {
+            return view('admin.reports-print', [
+                'rows' => $reportService->rows($filters)
+                    ->orderByDesc('report_date')
+                    ->orderByDesc('record_id')
+                    ->get(),
+                'summary' => $reportService->summary($filters),
+                'reportTitle' => $reportTitle,
+                'period' => $period,
+                'generatedAt' => now(),
+            ]);
+        }
+
+        if ($shell = $this->asyncShell($r, $reportTitle, 'Laporan', 'report')) {
             return $shell;
         }
 
-        $deposits = Deposit::with(['user', 'wasteType'])->where('status', 'berhasil')->when($r->start, fn ($q, $d) => $q->whereDate('transaction_date', '>=', $d))->when($r->end, fn ($q, $d) => $q->whereDate('transaction_date', '<=', $d))->latest()->get();
-        $withdrawals = Withdrawal::with('user')->when($r->start, fn ($q, $d) => $q->whereDate('transaction_date', '>=', $d))->when($r->end, fn ($q, $d) => $q->whereDate('transaction_date', '<=', $d))->latest()->get();
-        $users = User::where('role', 'nasabah')->get();
-        $wastes = WasteType::all();
-        $summary = ['deposit' => (float) $deposits->sum('total_amount'), 'weight' => (float) $deposits->sum('weight'), 'withdrawal' => (float) $withdrawals->sum('amount'), 'count' => $deposits->count() + $withdrawals->count()];
+        $transactions = $reportService->rows($filters)
+            ->orderByDesc('report_date')
+            ->orderByDesc('record_id')
+            ->paginate(15)
+            ->withQueryString();
+        $summary = $reportService->summary($filters);
+        $wastes = WasteType::withTrashed()->orderBy('name')->get(['id', 'name', 'deleted_at']);
+        $categories = [
+            'semua' => 'Semua Laporan',
+            'setoran' => 'Laporan Setoran',
+            'penarikan' => 'Laporan Penarikan',
+            'mutasi' => 'Laporan Mutasi Saldo',
+            'pengelolaan' => 'Laporan Pengelolaan Sampah',
+        ];
 
-        return view('admin.reports', compact('deposits', 'withdrawals', 'users', 'wastes', 'summary'));
+        return view('admin.reports', compact('transactions', 'summary', 'wastes', 'categories', 'filters', 'reportTitle', 'period'));
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function reportPeriod(array $filters): string
+    {
+        if (! empty($filters['start']) && ! empty($filters['end'])) {
+            return $filters['start'].' - '.$filters['end'];
+        }
+
+        if (! empty($filters['start'])) {
+            return 'Sejak '.$filters['start'];
+        }
+
+        if (! empty($filters['end'])) {
+            return 'Sampai '.$filters['end'];
+        }
+
+        return 'Semua Periode';
+    }
+
+    /**
+     * @param  resource  $output
+     * @param  array<int, string|int|float|null>  $fields
+     */
+    private function writeReportCsvRow($output, array $fields): void
+    {
+        if (fputcsv($output, $fields, ',', '"', '\\') === false) {
+            throw new \RuntimeException('Gagal menulis baris ekspor laporan.');
+        }
+    }
+
+    private function spreadsheetSafeText(string $value): string
+    {
+        return preg_match('/^\s*[=+\-@]/u', $value) === 1 ? "'".$value : $value;
     }
 }

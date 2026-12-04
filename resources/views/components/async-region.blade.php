@@ -7,7 +7,7 @@
     aria-busy="true"
     aria-live="polite"
 >
-    <div data-async-skeleton>
+    <div data-async-skeleton hidden>
         <x-skeleton-screen :variant="$variant" />
     </div>
 

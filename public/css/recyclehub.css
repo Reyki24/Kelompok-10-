@@ -2231,7 +2231,8 @@ a:hover {
     inset: 0;
     transform: translateX(-100%);
     background: linear-gradient(90deg, transparent, #d1fae5, transparent);
-    animation: rh-skeleton-shimmer 1.5s ease-in-out infinite;
+    opacity: .8;
+    animation: rh-skeleton-shimmer 1.3s ease-in-out infinite;
     content: "";
 }
 
@@ -2510,5 +2511,292 @@ a:hover {
 @media (prefers-reduced-motion: reduce) {
     .rh-skeleton::after {
         animation: none;
+    }
+}
+
+.report-page-head {
+    gap: 18px;
+}
+
+.report-period {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.report-export-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.report-export-actions > a,
+.report-filter-actions > a,
+.report-filter-actions > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    text-decoration: none;
+}
+
+.btn-outline-green {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: 8px 13px;
+    border: 1px solid var(--primary);
+    border-radius: 9px;
+    color: var(--primary);
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.2;
+    cursor: pointer;
+    text-decoration: none;
+    transition: color .18s ease, background-color .18s ease, border-color .18s ease;
+}
+
+.btn-outline-green:hover {
+    border-color: var(--primary);
+    color: #fff;
+    background: var(--primary);
+}
+
+.report-stat-grid .stat-card {
+    min-width: 0;
+}
+
+.report-categories {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 16px;
+    overflow-x: auto;
+    padding: 2px 1px 8px;
+}
+
+.report-categories a {
+    flex: 0 0 auto;
+    padding: 9px 13px;
+    border: 1px solid var(--mint-border);
+    border-radius: 999px;
+    color: var(--dark-green);
+    background: var(--soft);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.report-categories a:hover,
+.report-categories a.is-active {
+    border-color: var(--primary);
+    color: #fff;
+    background: var(--primary);
+}
+
+.report-card {
+    padding: 20px;
+}
+
+.report-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-items: end;
+}
+
+.report-filter-grid label {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+    color: var(--dark-green);
+    font-size: 12px;
+    font-weight: 650;
+}
+
+.report-filter-grid .form-control {
+    min-height: 42px;
+    min-width: 0;
+    border-color: var(--mint-border);
+    border-radius: 9px;
+    color: var(--text);
+    background-color: #fff;
+    font-size: 13px;
+}
+
+.report-search-field {
+    grid-column: span 2;
+}
+
+.report-filter-error {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--danger);
+    font-size: 13px;
+}
+
+.report-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.report-field-error {
+    color: var(--danger);
+    font-weight: 500;
+}
+
+.report-table-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 24px 0 12px;
+}
+
+.report-table-heading h3 {
+    margin: 0;
+    color: var(--dark);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.report-table-heading p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.report-table {
+    min-width: 1120px;
+    font-size: 12px;
+}
+
+.report-table thead th {
+    white-space: nowrap;
+}
+
+.report-code {
+    min-width: 135px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.report-status {
+    white-space: nowrap;
+}
+
+.report-status-menunggu,
+.report-status-diproses {
+    color: var(--warning-text);
+    background: var(--warning-bg);
+}
+
+.report-status-berhasil {
+    color: var(--success-text);
+    background: var(--success-bg);
+}
+
+.report-status-ditolak,
+.report-status-dibatalkan {
+    color: var(--danger-text);
+    background: var(--danger-bg);
+}
+
+.report-detail {
+    position: relative;
+}
+
+.report-detail > summary {
+    list-style: none;
+    white-space: nowrap;
+}
+
+.report-detail > summary::-webkit-details-marker {
+    display: none;
+}
+
+.report-detail[open] .report-detail-content {
+    position: absolute;
+    z-index: 20;
+    right: 0;
+    display: grid;
+    min-width: 210px;
+    max-width: 300px;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--mint-border);
+    border-radius: 10px;
+    color: var(--text);
+    background: var(--soft);
+    box-shadow: var(--surface-shadow);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.report-detail-content > strong {
+    color: var(--dark);
+}
+
+.report-empty-state {
+    height: 170px;
+    color: var(--muted) !important;
+    text-align: center;
+}
+
+.report-empty-state > * {
+    display: block;
+    margin: 5px auto;
+}
+
+.report-empty-state > i {
+    color: var(--primary);
+    font-size: 26px;
+}
+
+.report-empty-state > strong {
+    color: var(--dark);
+}
+
+.report-pagination {
+    margin-top: 16px;
+}
+
+@media (max-width: 991px) {
+    .report-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .report-search-field {
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 576px) {
+    .report-page-head {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .report-export-actions > a {
+        flex: 1 1 auto;
+    }
+
+    .report-filter-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .report-card {
+        padding: 14px;
+    }
+
+    .report-filter-actions > * {
+        flex: 1 1 auto;
+    }
+
+    .report-table-heading {
+        align-items: flex-start;
+        flex-direction: column;
     }
 }
