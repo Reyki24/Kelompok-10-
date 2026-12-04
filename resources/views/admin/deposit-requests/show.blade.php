@@ -22,20 +22,28 @@
             <div class="request-detail-item"><span>Estimasi Berat</span><strong>{{ number_format($depositRequest->estimated_weight, 2, ',', '.') }} kg</strong></div>
             <div class="request-detail-item"><span>Estimasi Total</span><strong>Rp {{ number_format($depositRequest->estimated_total, 0, ',', '.') }}</strong></div>
             <div class="request-detail-item request-detail-note"><span>Catatan Nasabah</span><p>{{ $depositRequest->customer_note ?: 'Tidak ada catatan.' }}</p></div>
-            <div class="request-detail-item request-detail-note"><span>Catatan Verifikasi Admin</span><p>{{ $depositRequest->admin_note ?: 'Belum ada catatan.' }}</p></div>
+            <div class="request-detail-item request-detail-note"><span>Catatan Admin</span><p>{{ $depositRequest->admin_note ?: 'Belum ada catatan.' }}</p></div>
+            @if($depositRequest->rejection_reason)
+                <div class="request-detail-item request-detail-note"><span>Alasan Penolakan</span><p>{{ $depositRequest->rejection_reason }}</p></div>
+            @endif
         </div>
     </section>
 
-    @if($depositRequest->actual_total !== null)
+    @if($latestInspection)
         <section class="card-box request-detail-card mb-3" data-motion-reveal>
-            <h3>Transaksi Setoran Resmi</h3>
+            <h3>Hasil Pemeriksaan Petugas</h3>
             <div class="request-detail-grid">
-                <div class="request-detail-item"><span>Berat Aktual</span><strong>{{ number_format($depositRequest->actual_weight, 2, ',', '.') }} kg</strong></div>
-                <div class="request-detail-item"><span>Harga Aktual per Kg</span><strong>Rp {{ number_format($depositRequest->actual_price_per_kg, 0, ',', '.') }}</strong></div>
-                <div class="request-detail-item"><span>Total Setoran</span><strong>Rp {{ number_format($depositRequest->actual_total, 0, ',', '.') }}</strong></div>
-                <div class="request-detail-item"><span>Kode Transaksi</span><strong>{{ $depositRequest->deposit?->transaction_code ?? 'Tidak tersedia' }}</strong></div>
-                <div class="request-detail-item"><span>Diverifikasi oleh</span><strong>{{ $depositRequest->verifier?->name ?? 'Admin' }}</strong></div>
-                <div class="request-detail-item"><span>Tanggal Verifikasi</span><strong>{{ $depositRequest->verified_at?->format('d/m/Y H:i') }}</strong></div>
+                <div class="request-detail-item"><span>Petugas Pemeriksa</span><strong>{{ $latestInspection->inspector->name }}</strong></div>
+                <div class="request-detail-item"><span>Mulai Diperiksa</span><strong>{{ $latestInspection->inspection_started_at->format('d/m/Y H:i') }}</strong></div>
+                <div class="request-detail-item"><span>Waktu Hasil Dikirim</span><strong>{{ $latestInspection->inspected_at->format('d/m/Y H:i') }}</strong></div>
+                <div class="request-detail-item"><span>Jenis Sampah Aktual</span><strong>{{ $latestInspection->actualWasteType->name }}</strong></div>
+                <div class="request-detail-item"><span>Berat Aktual</span><strong>{{ number_format($latestInspection->actual_weight, 2, ',', '.') }} kg</strong></div>
+                <div class="request-detail-item"><span>Harga Aktual per Kg</span><strong>Rp {{ number_format($latestInspection->actual_price_per_kg, 0, ',', '.') }}</strong></div>
+                <div class="request-detail-item"><span>Estimasi Nilai Setoran</span><strong>Rp {{ number_format($latestInspection->actual_total, 0, ',', '.') }}</strong></div>
+                <div class="request-detail-item request-detail-note"><span>Catatan Pemeriksaan</span><p>{{ $latestInspection->inspection_note ?: 'Tidak ada catatan.' }}</p></div>
+                <div class="request-detail-item"><span>Admin Pemeriksa Akhir</span><strong>{{ $latestInspection->verifier?->name ?? 'Belum diverifikasi' }}</strong></div>
+                <div class="request-detail-item"><span>Waktu Verifikasi Akhir</span><strong>{{ $latestInspection->verified_at?->format('d/m/Y H:i') ?? 'Menunggu' }}</strong></div>
+                <div class="request-detail-item"><span>Kode Transaksi</span><strong>{{ $depositRequest->deposit?->transaction_code ?? 'Belum dicatat' }}</strong></div>
             </div>
         </section>
     @endif
@@ -45,27 +53,12 @@
             <div class="dashboard-section-heading">
                 <div>
                     <h3>Formulir Verifikasi</h3>
-                    <p>Berat dan harga aktual ditetapkan admin. Saldo berubah setelah konfirmasi.</p>
+                    <p>Periksa hasil yang dikirim Petugas. Saldo hanya bertambah setelah Anda menyetujui hasil ini.</p>
                 </div>
             </div>
-            <form id="approveDepositRequestForm" method="post" action="{{ route('admin.deposit-requests.approve', $depositRequest) }}" data-actual-total-form data-loading-form>
+            <form id="approveDepositRequestForm" method="post" action="{{ route('admin.deposit-requests.approve', $depositRequest) }}" data-loading-form>
                 @csrf
                 <div class="request-form-grid">
-                    <div class="request-form-field">
-                        <label for="actualWeight">Berat Aktual (kg) <span class="text-danger">*</span></label>
-                        <input class="form-control" id="actualWeight" type="number" name="actual_weight" min="0.01" max="99999999.99" step="0.01" value="{{ old('actual_weight', $depositRequest->estimated_weight) }}" required data-actual-weight>
-                        @error('actual_weight')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                    </div>
-                    <div class="request-form-field">
-                        <label for="actualPrice">Harga Aktual per Kg (Rp) <span class="text-danger">*</span></label>
-                        <input class="form-control" id="actualPrice" type="number" name="actual_price_per_kg" min="0.01" max="9999999999.99" step="0.01" value="{{ old('actual_price_per_kg', $depositRequest->price_per_kg) }}" required data-actual-price>
-                        @error('actual_price_per_kg')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                    </div>
-                    <div class="request-form-field">
-                        <label for="actualTotal">Total Nilai Setoran</label>
-                        <input class="form-control" id="actualTotal" value="" readonly aria-live="polite" data-actual-total>
-                        <div class="form-text">Berat aktual dikalikan harga aktual per kilogram.</div>
-                    </div>
                     <div class="request-form-field request-form-field-wide">
                         <label for="approvalNote">Catatan Verifikasi Admin</label>
                         <textarea class="form-control" id="approvalNote" name="admin_note" rows="3" maxlength="1000">{{ old('admin_note') }}</textarea>

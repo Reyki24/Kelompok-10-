@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BalanceTransaction;
 use App\Models\Deposit;
 use App\Models\DepositRequest;
 use App\Models\User;
 use App\Models\WasteType;
 use App\Models\WithdrawalRequest;
+use App\Notifications\WithdrawalRequestStatusNotification;
 use App\Services\DepositRequestService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class NasabahController extends Controller
@@ -87,7 +91,7 @@ class NasabahController extends Controller
 
         return redirect()
             ->route('nasabah.deposit-requests.index')
-            ->with('success', 'Pengajuan setoran berhasil dikirim dan menunggu verifikasi admin.');
+            ->with('success', 'Pengajuan setoran berhasil dikirim dan menunggu pemeriksaan Petugas.');
     }
 
     public function showDepositRequest(Request $request, DepositRequest $depositRequest): View
@@ -98,9 +102,17 @@ class NasabahController extends Controller
             return $shell;
         }
 
-        $depositRequest->load(['wasteType', 'verifier', 'deposit']);
+        $depositRequest->load([
+            'wasteType',
+            'actualWasteType',
+            'inspector',
+            'verifier',
+            'deposit',
+            'inspections' => fn ($query) => $query->with(['inspector', 'actualWasteType', 'verifier'])->latest('id'),
+        ]);
+        $latestInspection = $depositRequest->inspections->first();
 
-        return view('nasabah.deposit-requests.show', compact('depositRequest'));
+        return view('nasabah.deposit-requests.show', compact('depositRequest', 'latestInspection'));
     }
 
     public function editDepositRequest(Request $request, DepositRequest $depositRequest): View
@@ -143,7 +155,7 @@ class NasabahController extends Controller
 
         return redirect()
             ->route('nasabah.deposit-requests.show', $depositRequest)
-            ->with('success', 'Pengajuan diperbarui dan dikirim kembali untuk verifikasi.');
+            ->with('success', 'Pengajuan diperbarui dan dikirim kembali untuk pemeriksaan Petugas.');
     }
 
     private function ensureDepositRequestOwner(Request $request, DepositRequest $depositRequest): void
@@ -164,26 +176,98 @@ class NasabahController extends Controller
         return view('nasabah.deposits', compact('deposits', 'summary'));
     }
 
+    public function balance(Request $request): View
+    {
+        if ($shell = $this->asyncShell($request, 'Saldo Saya', 'Saldo Saya', 'cards')) {
+            return $shell;
+        }
+
+        return view('nasabah.balance', ['user' => $request->user()]);
+    }
+
+    public function transactions(Request $request): View
+    {
+        $filters = $request->validate([
+            'type' => ['nullable', 'in:deposit,withdrawal,adjustment'],
+        ]);
+
+        if ($shell = $this->asyncShell($request, 'Riwayat Transaksi', 'Riwayat Transaksi', 'history')) {
+            return $shell;
+        }
+
+        $transactions = BalanceTransaction::query()
+            ->where('user_id', $request->user()->id)
+            ->when($filters['type'] ?? null, fn ($query, string $type) => $query->where('type', $type))
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('nasabah.transactions', compact('transactions'));
+    }
+
     public function withdrawal(Request $r)
     {
         if ($shell = $this->asyncShell($r, 'Penarikan Saldo', 'Penarikan Saldo', 'withdrawal')) {
             return $shell;
         }
 
-        $requests = WithdrawalRequest::where('user_id', $r->user()->id)->latest()->paginate(10);
+        $user = $r->user();
+        $requests = WithdrawalRequest::where('user_id', $user->id)->latest()->paginate(10);
+        $pendingAmount = (float) WithdrawalRequest::query()
+            ->where('user_id', $user->id)
+            ->where('status', 'menunggu')
+            ->sum('amount');
+        $availableBalance = max(0, (float) $user->balance - $pendingAmount);
 
-        return view('nasabah.withdrawal', ['requests' => $requests, 'user' => $r->user()]);
+        return view('nasabah.withdrawal', compact('requests', 'user', 'availableBalance', 'pendingAmount'));
     }
 
-    public function storeWithdrawal(Request $r)
+    public function storeWithdrawal(Request $request): RedirectResponse
     {
-        $data = $r->validate(['amount' => 'required|numeric|min:100', 'notes' => 'nullable|max:1000']);
-        $user = $r->user();
-        if ((float) $data['amount'] > (float) $user->balance) {
-            return back()->withErrors(['amount' => 'Jumlah penarikan melebihi saldo tersedia.']);
-        }
-        WithdrawalRequest::create(['request_code' => 'REQ-'.now()->format('YmdHis').'-'.rand(100, 999), 'user_id' => $user->id, 'amount' => $data['amount'], 'request_date' => now(), 'status' => 'menunggu', 'notes' => $data['notes'] ?? null]);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:100', 'max:9999999999999.99'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
 
-        return back()->with('success', 'Pengajuan penarikan berhasil dikirim.');
+        DB::transaction(function () use ($data, $user): void {
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            $reservedAmount = (float) WithdrawalRequest::query()
+                ->where('user_id', $lockedUser->id)
+                ->where('status', 'menunggu')
+                ->sum('amount');
+            $availableBalance = (float) $lockedUser->balance - $reservedAmount;
+
+            if ((float) $data['amount'] > $availableBalance) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Jumlah penarikan melebihi saldo yang belum dicadangkan oleh pengajuan lain.',
+                ]);
+            }
+
+            $withdrawalRequest = WithdrawalRequest::query()->create([
+                'request_code' => 'REQ-'.now()->format('YmdHis').'-'.strtoupper(bin2hex(random_bytes(4))),
+                'user_id' => $lockedUser->id,
+                'amount' => $data['amount'],
+                'request_date' => now(),
+                'status' => 'menunggu',
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            User::query()
+                ->where('role', 'admin')
+                ->where('status', 'aktif')
+                ->chunkById(100, function ($admins) use ($withdrawalRequest): void {
+                    foreach ($admins as $admin) {
+                        $admin->notify(new WithdrawalRequestStatusNotification(
+                            'Pengajuan penarikan baru',
+                            'Pengajuan '.$withdrawalRequest->request_code.' menunggu persetujuan Admin.',
+                            $withdrawalRequest->id,
+                        ));
+                    }
+                });
+        });
+
+        return back()->with('success', 'Pengajuan penarikan berhasil dikirim dan saldo telah dicadangkan.');
     }
 }

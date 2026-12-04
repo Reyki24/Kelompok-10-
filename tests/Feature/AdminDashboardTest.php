@@ -16,6 +16,7 @@ class AdminDashboardTest extends TestCase
     {
         $this->travelTo('2026-12-02 12:00:00');
         $admin = User::factory()->create(['role' => 'admin']);
+        User::factory()->create(['role' => 'petugas']);
         $customer = User::factory()->create([
             'name' => 'Dashboard Test Customer',
             'role' => 'nasabah',
@@ -33,6 +34,8 @@ class AdminDashboardTest extends TestCase
 
         $response->assertOk()
             ->assertViewHas('period', 'three_months')
+            ->assertViewHas('totalPetugas', 1)
+            ->assertViewHas('totalTransactions', 4)
             ->assertViewHas('chartData', [10000.0, 0.0, 25000.0])
             ->assertSee('DEP-DASH-DEC')
             ->assertSee('DEP-DASH-NOV')

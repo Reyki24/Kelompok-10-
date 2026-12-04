@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\WasteType;
 use App\Models\Withdrawal;
 use App\Models\WithdrawalRequest;
+use App\Notifications\WithdrawalRequestStatusNotification;
 use App\Services\AdminReportService;
 use App\Services\BalanceService;
 use App\Services\DepositRequestService;
@@ -15,6 +16,8 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -72,9 +75,17 @@ class AdminController extends Controller
 
         return view('admin.dashboard', [
             'totalNasabah' => User::where('role', 'nasabah')->whereNull('deleted_at')->count(),
+            'totalPetugas' => User::where('role', 'petugas')->where('status', 'aktif')->count(),
             'totalSetoran' => Deposit::where('status', 'berhasil')->count(),
             'pending' => WithdrawalRequest::where('status', 'menunggu')->count(),
-            'pendingDepositRequests' => DepositRequest::whereIn('status', [DepositRequest::STATUS_WAITING, DepositRequest::STATUS_REVISION])->count(),
+            'pendingDepositRequests' => DepositRequest::where('status', DepositRequest::STATUS_PENDING_ADMIN)->count(),
+            'totalDepositRequests' => DepositRequest::whereIn('status', [
+                DepositRequest::STATUS_WAITING,
+                DepositRequest::STATUS_REVISION,
+                DepositRequest::STATUS_INSPECTING,
+                DepositRequest::STATUS_PENDING_ADMIN,
+            ])->count(),
+            'totalTransactions' => Deposit::count() + Withdrawal::count(),
             'totalSaldo' => User::where('role', 'nasabah')->sum('balance'),
             'recent' => $recent,
             'labels' => $labels,
@@ -138,6 +149,104 @@ class AdminController extends Controller
         $user->delete();
 
         return back()->with('success', 'Data nasabah berhasil dihapus.');
+    }
+
+    public function petugas(Request $request): View
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:aktif,nonaktif'],
+        ]);
+
+        if ($shell = $this->asyncShell($request, 'Data Petugas', 'Kelola Petugas', 'table')) {
+            return $shell;
+        }
+
+        $users = User::query()
+            ->where('role', 'petugas')
+            ->when($filters['search'] ?? null, fn ($query, string $search) => $query->where(
+                fn ($searchQuery) => $searchQuery
+                    ->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('username', 'like', '%'.$search.'%')
+                    ->orWhere('email', 'like', '%'.$search.'%')
+                    ->orWhere('phone', 'like', '%'.$search.'%'),
+            ))
+            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('admin.petugas', compact('users'));
+    }
+
+    public function storePetugas(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'username' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'password' => ['required', 'string', 'min:8'],
+            'status' => ['required', 'in:aktif,nonaktif'],
+        ]);
+        $data['role'] = 'petugas';
+        $data['balance'] = 0;
+        $data['password'] = bcrypt($data['password']);
+
+        User::query()->create($data);
+
+        return redirect()->route('admin.petugas')->with('success', 'Akun Petugas berhasil ditambahkan.');
+    }
+
+    public function updatePetugas(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->role === 'petugas', 404);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'username' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username,'.$user->id],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email,'.$user->id],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'password' => ['nullable', 'string', 'min:8'],
+            'status' => ['required', 'in:aktif,nonaktif'],
+        ]);
+
+        if (
+            $data['status'] === 'nonaktif'
+            && $user->inspectedDepositRequests()->where('status', DepositRequest::STATUS_INSPECTING)->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'status' => 'Petugas masih memiliki pemeriksaan aktif dan harus menyelesaikannya sebelum dinonaktifkan.',
+            ]);
+        }
+
+        if (empty($data['password'])) {
+            unset($data['password']);
+        } else {
+            $data['password'] = bcrypt($data['password']);
+        }
+
+        $user->update($data);
+
+        return redirect()->route('admin.petugas')->with('success', 'Akun Petugas berhasil diperbarui.');
+    }
+
+    public function deletePetugas(User $user): RedirectResponse
+    {
+        abort_unless($user->role === 'petugas', 404);
+
+        if (DepositRequest::query()
+            ->where('status', DepositRequest::STATUS_INSPECTING)
+            ->where('inspected_by', $user->id)
+            ->exists()) {
+            return back()->withErrors([
+                'error' => 'Petugas tidak dapat dihapus selama masih memiliki pemeriksaan yang sedang berjalan.',
+            ]);
+        }
+
+        $user->delete();
+
+        return redirect()->route('admin.petugas')->with('success', 'Akun Petugas diarsipkan; riwayat pemeriksaan tetap tersimpan.');
     }
 
     public function wastes(Request $r)
@@ -210,13 +319,34 @@ class AdminController extends Controller
 
     public function storeDeposit(Request $r, BalanceService $balance)
     {
-        $data = $r->validate(['user_id' => 'required|exists:users,id', 'transaction_date' => 'required|date', 'waste_type_id' => 'required|exists:waste_types,id', 'weight' => 'required|numeric|min:0.01', 'notes' => 'nullable']);
+        $data = $r->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'transaction_date' => ['required', 'date'],
+            'waste_type_id' => ['required', 'integer', 'exists:waste_types,id'],
+            'weight' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
         $waste = WasteType::findOrFail($data['waste_type_id']);
-        $user = User::findOrFail($data['user_id']);
+        $user = User::query()
+            ->where('role', 'nasabah')
+            ->where('status', 'aktif')
+            ->findOrFail($data['user_id']);
         $total = ((float) $data['weight']) * (float) $waste->price_per_kg;
-        DB::transaction(function () use ($data, $waste, $user, $total, $balance, $r) {
-            $deposit = Deposit::create(['transaction_code' => 'DEP-'.now()->format('YmdHis').'-'.str_pad((string) ($depositId = rand(100, 999)), 3, '0', STR_PAD_LEFT), 'user_id' => $user->id, 'waste_type_id' => $waste->id, 'transaction_date' => $data['transaction_date'], 'weight' => $data['weight'], 'price_per_kg' => $waste->price_per_kg, 'total_amount' => $total, 'notes' => $data['notes'] ?? null, 'processed_by' => $r->user()->id, 'status' => 'berhasil']);
-            $balance->add($user, 'deposit', $total, $deposit->id, Deposit::class, 'Setoran sampah '.$waste->name, $r->user()->id);
+        DB::transaction(function () use ($data, $waste, $user, $total, $balance, $r): void {
+            $lockedUser = User::query()->lockForUpdate()->findOrFail($user->id);
+            $deposit = Deposit::query()->create([
+                'transaction_code' => 'DEP-'.now()->format('YmdHis').'-'.Str::upper(Str::random(6)),
+                'user_id' => $lockedUser->id,
+                'waste_type_id' => $waste->id,
+                'transaction_date' => $data['transaction_date'],
+                'weight' => $data['weight'],
+                'price_per_kg' => $waste->price_per_kg,
+                'total_amount' => $total,
+                'notes' => $data['notes'] ?? null,
+                'processed_by' => $r->user()->id,
+                'status' => 'berhasil',
+            ]);
+            $balance->add($lockedUser, 'deposit', $total, $deposit->id, Deposit::class, 'Setoran sampah '.$waste->name, $r->user()->id);
         });
 
         return back()->with('success', 'Setoran berhasil disimpan dan saldo bertambah.');
@@ -269,7 +399,15 @@ class AdminController extends Controller
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'date' => ['nullable', 'date_format:Y-m-d'],
-            'status' => ['nullable', 'in:menunggu_verifikasi,menunggu_revisi,disetujui,ditolak,selesai'],
+            'status' => ['nullable', 'in:'.implode(',', [
+                DepositRequest::STATUS_WAITING,
+                DepositRequest::STATUS_REVISION,
+                DepositRequest::STATUS_INSPECTING,
+                DepositRequest::STATUS_PENDING_ADMIN,
+                DepositRequest::STATUS_APPROVED,
+                DepositRequest::STATUS_REJECTED,
+                DepositRequest::STATUS_COMPLETED,
+            ])],
         ]);
 
         if ($shell = $this->asyncShell($request, 'Verifikasi Pengajuan Setoran', 'Verifikasi Setoran', 'table')) {
@@ -299,9 +437,18 @@ class AdminController extends Controller
             return $shell;
         }
 
-        $depositRequest->load(['user', 'wasteType', 'verifier', 'deposit']);
+        $depositRequest->load([
+            'user',
+            'wasteType',
+            'actualWasteType',
+            'inspector',
+            'verifier',
+            'deposit',
+            'inspections' => fn ($query) => $query->with(['inspector', 'actualWasteType', 'verifier'])->latest('id'),
+        ]);
+        $latestInspection = $depositRequest->inspections->first();
 
-        return view('admin.deposit-requests.show', compact('depositRequest'));
+        return view('admin.deposit-requests.show', compact('depositRequest', 'latestInspection'));
     }
 
     public function approveDepositRequest(
@@ -310,8 +457,6 @@ class AdminController extends Controller
         DepositRequestService $depositRequestService,
     ): RedirectResponse {
         $data = $request->validate([
-            'actual_weight' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
-            'actual_price_per_kg' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
             'admin_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -365,34 +510,87 @@ class AdminController extends Controller
         return view('admin.withdrawals', compact('requests'));
     }
 
-    public function approveWithdrawal(WithdrawalRequest $request, BalanceService $balance)
+    public function approveWithdrawal(WithdrawalRequest $request, BalanceService $balance): RedirectResponse
     {
-        DB::transaction(function () use ($request, $balance) {
-            $locked = WithdrawalRequest::whereKey($request->id)->lockForUpdate()->first();
+        DB::transaction(function () use ($request, $balance): void {
+            $locked = WithdrawalRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+
             if ($locked->status !== 'menunggu') {
-                throw new \RuntimeException('Pengajuan sudah diproses.');
+                throw ValidationException::withMessages(['status' => 'Pengajuan sudah diproses.']);
             }
-            $user = User::lockForUpdate()->findOrFail($locked->user_id);
+
+            $user = User::withTrashed()->lockForUpdate()->findOrFail($locked->user_id);
+
             if ((float) $user->balance < (float) $locked->amount) {
-                throw new \RuntimeException('Saldo nasabah tidak mencukupi.');
+                throw ValidationException::withMessages(['amount' => 'Saldo nasabah tidak mencukupi untuk menyetujui penarikan ini.']);
             }
-            $withdrawal = Withdrawal::create(['transaction_code' => 'WDR-'.now()->format('YmdHis').'-'.rand(100, 999), 'withdrawal_request_id' => $locked->id, 'user_id' => $user->id, 'amount' => $locked->amount, 'transaction_date' => now(), 'processed_by' => auth()->id(), 'notes' => $locked->notes]);
+            $withdrawal = Withdrawal::query()->create([
+                'transaction_code' => 'WDR-'.now()->format('YmdHis').'-'.Str::upper(Str::random(6)),
+                'withdrawal_request_id' => $locked->id,
+                'user_id' => $user->id,
+                'amount' => $locked->amount,
+                'transaction_date' => now(),
+                'processed_by' => auth()->id(),
+                'notes' => $locked->notes,
+            ]);
             $balance->subtract($user, (float) $locked->amount, $withdrawal->id, Withdrawal::class, 'Penarikan saldo disetujui', auth()->id());
             $locked->update(['status' => 'disetujui', 'processed_by' => auth()->id(), 'processed_at' => now()]);
+
+            $this->notifyWithdrawalUser(
+                $user,
+                $locked,
+                'Penarikan disetujui',
+                'Pengajuan '.$locked->request_code.' disetujui dan saldo Anda telah dikurangi.',
+            );
         });
 
         return back()->with('success', 'Penarikan disetujui.');
     }
 
-    public function rejectWithdrawal(Request $r, WithdrawalRequest $request)
+    public function rejectWithdrawal(Request $r, WithdrawalRequest $request): RedirectResponse
     {
-        $data = $r->validate(['rejection_reason' => 'required|max:1000']);
-        if ($request->status !== 'menunggu') {
-            return back()->withErrors(['error' => 'Pengajuan sudah diproses.']);
-        }
-        $request->update(['status' => 'ditolak', 'rejection_reason' => $data['rejection_reason'], 'processed_by' => $r->user()->id, 'processed_at' => now()]);
+        $data = $r->validate(['rejection_reason' => ['required', 'string', 'max:1000']]);
+
+        DB::transaction(function () use ($request, $data, $r): void {
+            $locked = WithdrawalRequest::query()->whereKey($request->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== 'menunggu') {
+                throw ValidationException::withMessages(['status' => 'Pengajuan sudah diproses.']);
+            }
+
+            $locked->update([
+                'status' => 'ditolak',
+                'rejection_reason' => $data['rejection_reason'],
+                'processed_by' => $r->user()->id,
+                'processed_at' => now(),
+            ]);
+
+            $this->notifyWithdrawalUser(
+                $locked->user,
+                $locked,
+                'Penarikan ditolak',
+                'Pengajuan '.$locked->request_code.' ditolak: '.$data['rejection_reason'],
+            );
+        });
 
         return back()->with('success', 'Penarikan ditolak.');
+    }
+
+    private function notifyWithdrawalUser(
+        ?User $user,
+        WithdrawalRequest $withdrawalRequest,
+        string $title,
+        string $message,
+    ): void {
+        if ($user?->role !== 'nasabah' || $user->status !== 'aktif' || $user->trashed()) {
+            return;
+        }
+
+        $user->notify(new WithdrawalRequestStatusNotification(
+            $title,
+            $message,
+            $withdrawalRequest->id,
+        ));
     }
 
     public function reports(Request $r, AdminReportService $reportService): View|StreamedResponse

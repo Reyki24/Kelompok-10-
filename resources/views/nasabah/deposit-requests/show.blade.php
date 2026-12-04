@@ -23,10 +23,17 @@
             <div class="request-detail-item request-detail-note"><span>Catatan Nasabah</span><p>{{ $depositRequest->customer_note ?: 'Tidak ada catatan.' }}</p></div>
             <div class="request-detail-item request-detail-note"><span>Catatan Admin</span><p>{{ $depositRequest->admin_note ?: 'Belum ada catatan dari admin.' }}</p></div>
 
-            @if($depositRequest->actual_total !== null)
-                <div class="request-detail-item"><span>Berat Aktual</span><strong>{{ number_format($depositRequest->actual_weight, 2, ',', '.') }} kg</strong></div>
-                <div class="request-detail-item"><span>Harga Aktual per Kg</span><strong>Rp {{ number_format($depositRequest->actual_price_per_kg, 0, ',', '.') }}</strong></div>
-                <div class="request-detail-item"><span>Total Setoran Resmi</span><strong>Rp {{ number_format($depositRequest->actual_total, 0, ',', '.') }}</strong></div>
+            @if($latestInspection)
+                <div class="request-detail-item"><span>Petugas Pemeriksa</span><strong>{{ $latestInspection->inspector->name }}</strong></div>
+                <div class="request-detail-item"><span>Waktu Pemeriksaan</span><strong>{{ $latestInspection->inspected_at->format('d/m/Y H:i') }}</strong></div>
+                <div class="request-detail-item"><span>Jenis Sampah Aktual</span><strong>{{ $latestInspection->actualWasteType->name }}</strong></div>
+                <div class="request-detail-item"><span>Berat Aktual</span><strong>{{ number_format($latestInspection->actual_weight, 2, ',', '.') }} kg</strong></div>
+                <div class="request-detail-item"><span>Harga Aktual per Kg</span><strong>Rp {{ number_format($latestInspection->actual_price_per_kg, 0, ',', '.') }}</strong></div>
+                <div class="request-detail-item"><span>Estimasi Nilai Setoran</span><strong>Rp {{ number_format($latestInspection->actual_total, 0, ',', '.') }}</strong></div>
+                <div class="request-detail-item request-detail-note"><span>Catatan Pemeriksaan Petugas</span><p>{{ $latestInspection->inspection_note ?: 'Tidak ada catatan.' }}</p></div>
+                <div class="request-detail-item"><span>Admin Verifikator</span><strong>{{ $latestInspection->verifier?->name ?? 'Menunggu verifikasi Admin' }}</strong></div>
+                <div class="request-detail-item"><span>Waktu Verifikasi</span><strong>{{ $latestInspection->verified_at?->format('d/m/Y H:i') ?? 'Menunggu' }}</strong></div>
+                <div class="request-detail-item request-detail-note"><span>Alasan Penolakan</span><p>{{ $latestInspection->rejection_reason ?: '—' }}</p></div>
                 <div class="request-detail-item"><span>Kode Transaksi</span><strong>{{ $depositRequest->deposit?->transaction_code ?? 'Tidak tersedia' }}</strong></div>
             @endif
 

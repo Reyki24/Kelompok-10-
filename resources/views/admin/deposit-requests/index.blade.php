@@ -7,7 +7,7 @@
         <div>
             <span class="page-eyebrow"><i class="bi bi-clipboard2-check" aria-hidden="true"></i> Pemeriksaan nasabah</span>
             <h2>Verifikasi Setoran</h2>
-            <p>Validasi setiap estimasi sebelum membuat transaksi resmi dan menambah saldo nasabah.</p>
+            <p>Tinjau hasil pemeriksaan Petugas sebelum membuat transaksi resmi dan menambah saldo nasabah.</p>
         </div>
     </div>
 
@@ -36,8 +36,10 @@
                 <select class="form-select" id="requestStatusFilter" name="status">
                     <option value="">Semua status</option>
                     @foreach([
-                        \App\Models\DepositRequest::STATUS_WAITING => 'Menunggu Verifikasi',
-                        \App\Models\DepositRequest::STATUS_REVISION => 'Menunggu Revisi',
+                        \App\Models\DepositRequest::STATUS_WAITING => 'Menunggu Pemeriksaan Petugas',
+                        \App\Models\DepositRequest::STATUS_REVISION => 'Menunggu Perbaikan Nasabah',
+                        \App\Models\DepositRequest::STATUS_INSPECTING => 'Sedang Diperiksa Petugas',
+                        \App\Models\DepositRequest::STATUS_PENDING_ADMIN => 'Menunggu Verifikasi Admin',
                         \App\Models\DepositRequest::STATUS_APPROVED => 'Disetujui',
                         \App\Models\DepositRequest::STATUS_REJECTED => 'Ditolak',
                         \App\Models\DepositRequest::STATUS_COMPLETED => 'Selesai',
@@ -89,7 +91,7 @@
                                 <div class="table-actions">
                                     <a class="btn btn-sm btn-outline-success" href="{{ route('admin.deposit-requests.show', $depositRequest) }}">Detail</a>
                                     @if($depositRequest->canBeReviewed())
-                                        <a class="btn btn-sm btn-green" href="{{ route('admin.deposit-requests.show', $depositRequest) }}#verification-form">Verifikasi</a>
+                                        <a class="btn btn-sm btn-green" href="{{ route('admin.deposit-requests.show', $depositRequest) }}#verification-form">Tinjau Hasil</a>
                                         <button
                                             type="button"
                                             class="btn btn-sm btn-outline-danger"
@@ -108,7 +110,7 @@
                                 <div class="empty-state">
                                     <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
                                     <strong>Tidak ada pengajuan yang cocok</strong>
-                                    <span>Pengajuan baru nasabah akan muncul di halaman ini.</span>
+                                    <span>Hasil pemeriksaan Petugas yang siap ditinjau akan muncul di halaman ini.</span>
                                 </div>
                             </td>
                         </tr>

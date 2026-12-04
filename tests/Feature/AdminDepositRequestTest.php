@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Deposit;
 use App\Models\DepositRequest;
+use App\Models\DepositRequestInspection;
 use App\Models\User;
 use App\Models\WasteType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,13 +64,16 @@ class AdminDepositRequestTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $customer = User::factory()->create(['balance' => '450.00']);
-        $wasteType = WasteType::factory()->create(['name' => 'Botol Plastik']);
+        $wasteType = WasteType::factory()->create([
+            'name' => 'Botol Plastik',
+            'price_per_kg' => '3500.00',
+        ]);
         $depositRequest = $this->createRequest($customer, $wasteType);
+        $petugas = User::factory()->create(['role' => 'petugas']);
+        $this->submitInspection($petugas, $depositRequest, $wasteType, '2.25');
 
         $response = $this->actingAs($admin)
             ->post(route('admin.deposit-requests.approve', $depositRequest), [
-                'actual_weight' => '2.25',
-                'actual_price_per_kg' => '3500.00',
                 'admin_note' => 'Berat dan harga sudah diverifikasi.',
             ]);
 
@@ -82,6 +86,8 @@ class AdminDepositRequestTest extends TestCase
         $this->assertSame('3500.00', $depositRequest->actual_price_per_kg);
         $this->assertSame('7875.00', $depositRequest->actual_total);
         $this->assertSame('Berat dan harga sudah diverifikasi.', $depositRequest->admin_note);
+        $this->assertSame($petugas->id, $depositRequest->inspected_by);
+        $this->assertSame($wasteType->id, $depositRequest->actual_waste_type_id);
         $this->assertSame($admin->id, $depositRequest->verified_by);
         $this->assertNotNull($depositRequest->verified_at);
         $this->assertNotNull($depositRequest->deposit_id);
@@ -105,12 +111,27 @@ class AdminDepositRequestTest extends TestCase
             'amount' => '7875.00',
             'created_by' => $admin->id,
         ]);
+        $this->assertDatabaseHas('deposit_request_inspections', [
+            'deposit_request_id' => $depositRequest->id,
+            'inspected_by' => $petugas->id,
+            'actual_waste_type_id' => $wasteType->id,
+            'actual_weight' => '2.25',
+            'actual_price_per_kg' => '3500.00',
+            'actual_total' => '7875.00',
+            'status' => DepositRequestInspection::STATUS_APPROVED,
+            'verified_by' => $admin->id,
+        ]);
+        $this->assertSame(
+            'Setoran disetujui',
+            $customer->notifications()->firstOrFail()->data['title'],
+        );
+        $this->assertSame(
+            'Hasil pemeriksaan disetujui',
+            $petugas->notifications()->firstOrFail()->data['title'],
+        );
 
         $this->from(route('admin.deposit-requests.show', $depositRequest))
-            ->post(route('admin.deposit-requests.approve', $depositRequest), [
-                'actual_weight' => '2.25',
-                'actual_price_per_kg' => '3500.00',
-            ])
+            ->post(route('admin.deposit-requests.approve', $depositRequest), [])
             ->assertRedirect(route('admin.deposit-requests.show', $depositRequest))
             ->assertSessionHasErrors('status');
 
@@ -123,7 +144,8 @@ class AdminDepositRequestTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $customer = User::factory()->create(['balance' => '450.00']);
-        $depositRequest = $this->createRequest($customer, WasteType::factory()->create());
+        $wasteType = WasteType::factory()->create();
+        $depositRequest = $this->createRequest($customer, $wasteType);
 
         $this->actingAs($admin)
             ->from(route('admin.deposit-requests.show', $depositRequest))
@@ -131,14 +153,17 @@ class AdminDepositRequestTest extends TestCase
             ->assertRedirect(route('admin.deposit-requests.show', $depositRequest))
             ->assertSessionHasErrors('rejection_reason');
 
-        $this->post(route('admin.deposit-requests.reject', $depositRequest), [
-            'rejection_reason' => 'Jenis sampah tidak sesuai.',
-        ])->assertRedirect(route('admin.deposit-requests.show', $depositRequest));
+        $this->submitInspection(User::factory()->create(['role' => 'petugas']), $depositRequest, $wasteType, '2.00');
+        $this->actingAs($admin)
+            ->post(route('admin.deposit-requests.reject', $depositRequest), [
+                'rejection_reason' => 'Jenis sampah tidak sesuai.',
+            ])->assertRedirect(route('admin.deposit-requests.show', $depositRequest));
 
         $this->assertDatabaseHas('deposit_requests', [
             'id' => $depositRequest->id,
             'status' => DepositRequest::STATUS_REJECTED,
             'admin_note' => 'Jenis sampah tidak sesuai.',
+            'rejection_reason' => 'Jenis sampah tidak sesuai.',
             'verified_by' => $admin->id,
         ]);
         $this->assertDatabaseCount('deposits', 0);
@@ -150,7 +175,8 @@ class AdminDepositRequestTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $customer = User::factory()->create(['balance' => '450.00']);
-        $depositRequest = $this->createRequest($customer, WasteType::factory()->create());
+        $wasteType = WasteType::factory()->create();
+        $depositRequest = $this->createRequest($customer, $wasteType);
 
         $this->actingAs($admin)
             ->from(route('admin.deposit-requests.show', $depositRequest))
@@ -158,15 +184,23 @@ class AdminDepositRequestTest extends TestCase
             ->assertRedirect(route('admin.deposit-requests.show', $depositRequest))
             ->assertSessionHasErrors('admin_note');
 
-        $this->post(route('admin.deposit-requests.revision', $depositRequest), [
-            'admin_note' => 'Mohon timbang ulang sebelum diproses.',
-        ])->assertRedirect(route('admin.deposit-requests.show', $depositRequest));
+        $this->submitInspection(User::factory()->create(['role' => 'petugas']), $depositRequest, $wasteType, '1.50');
+        $this->actingAs($admin)
+            ->post(route('admin.deposit-requests.revision', $depositRequest), [
+                'admin_note' => 'Mohon timbang ulang sebelum diproses.',
+            ])->assertRedirect(route('admin.deposit-requests.show', $depositRequest));
 
         $this->assertDatabaseHas('deposit_requests', [
             'id' => $depositRequest->id,
             'status' => DepositRequest::STATUS_REVISION,
             'admin_note' => 'Mohon timbang ulang sebelum diproses.',
             'verified_by' => $admin->id,
+        ]);
+        $this->assertDatabaseHas('deposit_request_inspections', [
+            'deposit_request_id' => $depositRequest->id,
+            'status' => DepositRequestInspection::STATUS_REVISION,
+            'verified_by' => $admin->id,
+            'admin_note' => 'Mohon timbang ulang sebelum diproses.',
         ]);
         $this->assertDatabaseCount('deposits', 0);
         $this->assertDatabaseCount('balance_transactions', 0);
@@ -191,6 +225,23 @@ class AdminDepositRequestTest extends TestCase
         $this->assertSame('0.00', $customer->refresh()->balance);
     }
 
+    public function test_admin_cannot_approve_a_request_without_a_pending_inspection(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $customer = User::factory()->create(['balance' => '450.00']);
+        $depositRequest = $this->createRequest($customer, WasteType::factory()->create());
+
+        $this->actingAs($admin)
+            ->from(route('admin.deposit-requests.show', $depositRequest))
+            ->post(route('admin.deposit-requests.approve', $depositRequest))
+            ->assertRedirect(route('admin.deposit-requests.show', $depositRequest))
+            ->assertSessionHasErrors('status');
+
+        $this->assertDatabaseCount('deposits', 0);
+        $this->assertDatabaseCount('balance_transactions', 0);
+        $this->assertSame('450.00', $customer->refresh()->balance);
+    }
+
     public function test_admin_detail_escapes_customer_notes(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -213,5 +264,22 @@ class AdminDepositRequestTest extends TestCase
             ->for($customer, 'user')
             ->for($wasteType, 'wasteType')
             ->create($attributes);
+    }
+
+    private function submitInspection(
+        User $petugas,
+        DepositRequest $depositRequest,
+        WasteType $wasteType,
+        string $actualWeight,
+    ): void {
+        $this->actingAs($petugas)
+            ->post(route('petugas.inspections.start', $depositRequest))
+            ->assertRedirect(route('petugas.inspections.show', $depositRequest));
+
+        $this->post(route('petugas.inspections.submit', $depositRequest), [
+            'actual_waste_type_id' => $wasteType->id,
+            'actual_weight' => $actualWeight,
+            'inspection_note' => 'Hasil pemeriksaan fisik.',
+        ])->assertRedirect(route('petugas.requests.index'));
     }
 }

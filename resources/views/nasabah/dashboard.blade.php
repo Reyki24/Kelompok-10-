@@ -46,7 +46,7 @@
         <div class="dashboard-section-heading">
             <div>
                 <h3 id="recentDepositTitle">Setoran Resmi Terbaru</h3>
-                <p>Transaksi yang telah diverifikasi admin dan masuk ke saldo Anda.</p>
+                <p>Transaksi yang telah disetujui Admin dan masuk ke saldo Anda.</p>
             </div>
             <a href="{{ route('nasabah.deposits') }}">Lihat riwayat <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         </div>
@@ -69,7 +69,7 @@
                                 <div class="empty-state">
                                     <i class="bi bi-recycle" aria-hidden="true"></i>
                                     <strong>Belum ada setoran resmi</strong>
-                                    <span>Setoran akan muncul setelah admin menyelesaikan verifikasi.</span>
+                                    <span>Setoran akan muncul setelah Admin menyelesaikan verifikasi.</span>
                                 </div>
                             </td>
                         </tr>

@@ -3,11 +3,36 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\NasabahController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PetugasController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return auth()->check() ? redirect(auth()->user()->role === 'admin' ? '/admin/dashboard' : '/nasabah/dashboard') : redirect('/login');
+    if (! auth()->check()) {
+        return redirect('/login');
+    }
+
+    $dashboard = match (auth()->user()->role) {
+        'admin' => route('admin.dashboard'),
+        'petugas' => route('petugas.dashboard'),
+        'nasabah' => route('nasabah.dashboard'),
+        default => abort(403, 'Role akun tidak dikenali.'),
+    };
+
+    return redirect($dashboard);
+});
+Route::middleware(['auth', 'role:petugas'])->prefix('petugas')->name('petugas.')->group(function () {
+    Route::get('/dashboard', [PetugasController::class, 'dashboard'])->name('dashboard');
+    Route::get('/pengajuan-setoran', [PetugasController::class, 'requests'])->name('requests.index');
+    Route::get('/pemeriksaan-setoran', [PetugasController::class, 'inspections'])->name('inspections.index');
+    Route::get('/pemeriksaan-setoran/{depositRequest}', [PetugasController::class, 'showRequest'])->name('inspections.show');
+    Route::post('/pemeriksaan-setoran/{depositRequest}/mulai', [PetugasController::class, 'startInspection'])->name('inspections.start');
+    Route::post('/pemeriksaan-setoran/{depositRequest}/kirim', [PetugasController::class, 'submitInspection'])->name('inspections.submit');
+    Route::get('/riwayat-pemeriksaan', [PetugasController::class, 'history'])->name('history.index');
+    Route::get('/riwayat-pemeriksaan/{inspection}', [PetugasController::class, 'showHistory'])->name('history.show');
+    Route::get('/profil', [ProfileController::class, 'show'])->name('profile');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
 });
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -16,12 +41,23 @@ Route::middleware('guest')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+Route::middleware('auth')->group(function () {
+    Route::get('/notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
+    Route::post('/notifikasi/baca-semua', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+});
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
     Route::get('/nasabah', [AdminController::class, 'users'])->name('users');
     Route::post('/nasabah', [AdminController::class, 'storeUser'])->name('users.store');
     Route::put('/nasabah/{user}', [AdminController::class, 'updateUser'])->name('users.update');
     Route::delete('/nasabah/{user}', [AdminController::class, 'deleteUser'])->name('users.delete');
+    Route::get('/petugas', [AdminController::class, 'petugas'])->name('petugas');
+    Route::post('/petugas', [AdminController::class, 'storePetugas'])->name('petugas.store');
+    Route::put('/petugas/{user}', [AdminController::class, 'updatePetugas'])->name('petugas.update');
+    Route::delete('/petugas/{user}', [AdminController::class, 'deletePetugas'])->name('petugas.delete');
+    Route::get('/profil', [ProfileController::class, 'show'])->name('profile');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('/sampah', [AdminController::class, 'wastes'])->name('wastes');
     Route::post('/sampah', [AdminController::class, 'storeWaste'])->name('wastes.store');
     Route::put('/sampah/{waste}', [AdminController::class, 'updateWaste'])->name('wastes.update');
@@ -49,6 +85,8 @@ Route::middleware(['auth', 'role:nasabah'])->prefix('nasabah')->name('nasabah.')
     Route::put('/pengajuan-setoran/{depositRequest}', [NasabahController::class, 'updateDepositRequest'])->name('deposit-requests.update');
     Route::get('/pengajuan-setoran/{depositRequest}', [NasabahController::class, 'showDepositRequest'])->name('deposit-requests.show');
     Route::get('/setoran', [NasabahController::class, 'deposits'])->name('deposits');
+    Route::get('/saldo', [NasabahController::class, 'balance'])->name('balance');
+    Route::get('/riwayat-transaksi', [NasabahController::class, 'transactions'])->name('transactions');
     Route::get('/penarikan', [NasabahController::class, 'withdrawal'])->name('withdrawal');
     Route::post('/penarikan', [NasabahController::class, 'storeWithdrawal'])->name('withdrawal.store');
     Route::get('/profil', [ProfileController::class, 'show'])->name('profile');

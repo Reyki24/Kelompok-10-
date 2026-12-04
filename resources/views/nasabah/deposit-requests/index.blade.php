@@ -7,7 +7,7 @@
         <div>
             <span class="page-eyebrow"><i class="bi bi-send-check" aria-hidden="true"></i> Setoran sampah</span>
             <h2>Pengajuan Setoran</h2>
-            <p>Kirim estimasi setoran dan pantau proses verifikasi admin.</p>
+            <p>Kirim estimasi setoran dan pantau pemeriksaan Petugas hingga keputusan Admin.</p>
         </div>
         <a class="btn-green" href="{{ route('nasabah.deposit-requests.create') }}">
             <i class="bi bi-plus-lg" aria-hidden="true"></i> Ajukan Setoran
@@ -18,7 +18,7 @@
         <div class="dashboard-section-heading">
             <div>
                 <h3>Riwayat Pengajuan</h3>
-                <p>Pengajuan yang masih menunggu verifikasi belum mengubah saldo Anda.</p>
+                <p>Saldo hanya bertambah setelah Admin menyetujui hasil pemeriksaan.</p>
             </div>
             <span class="deposit-result-count">{{ $depositRequests->total() }} pengajuan</span>
         </div>

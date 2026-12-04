@@ -63,6 +63,29 @@ class NasabahDepositRequestTest extends TestCase
         $this->assertDatabaseCount('deposit_requests', 0);
     }
 
+    public function test_nasabah_submission_notifies_active_petugas_only(): void
+    {
+        $customer = User::factory()->create();
+        $activePetugas = User::factory()->create(['role' => 'petugas', 'status' => 'aktif']);
+        $inactivePetugas = User::factory()->create(['role' => 'petugas', 'status' => 'nonaktif']);
+        $wasteType = WasteType::factory()->create();
+
+        $this->actingAs($customer)
+            ->post(route('nasabah.deposit-requests.store'), [
+                'waste_type_id' => $wasteType->id,
+                'estimated_weight' => '1.50',
+            ])
+            ->assertRedirect(route('nasabah.deposit-requests.index'));
+
+        $depositRequest = DepositRequest::query()->firstOrFail();
+        $this->assertSame(1, $activePetugas->notifications()->count());
+        $this->assertSame(0, $inactivePetugas->notifications()->count());
+        $this->assertSame(
+            $depositRequest->id,
+            $activePetugas->notifications()->firstOrFail()->data['deposit_request_id'],
+        );
+    }
+
     public function test_nasabah_cannot_view_another_customers_request(): void
     {
         $customer = User::factory()->create();

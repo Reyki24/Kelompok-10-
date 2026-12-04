@@ -70,6 +70,65 @@ class ProfileControllerTest extends TestCase
             ->assertSee('storage/'.$customer->profile_photo, false);
     }
 
+    public function test_admin_can_update_their_profile_without_changing_role_or_balance(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'username' => 'admin-profile',
+            'balance' => '120.00',
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('admin.profile.update'), [
+                'name' => 'Admin Diperbarui',
+                'username' => $admin->username,
+                'email' => $admin->email,
+                'phone' => $admin->phone,
+                'role' => 'nasabah',
+                'balance' => '0.00',
+            ])
+            ->assertRedirect(route('admin.profile'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('Admin Diperbarui', $admin->fresh()->name);
+        $this->assertSame('admin', $admin->fresh()->role);
+        $this->assertSame('120.00', $admin->fresh()->balance);
+    }
+
+    public function test_petugas_can_update_their_profile_without_changing_role_or_balance(): void
+    {
+        $petugas = User::factory()->create([
+            'role' => 'petugas',
+            'username' => 'petugas-profile',
+            'balance' => '80.00',
+        ]);
+
+        $this->actingAs($petugas)
+            ->put(route('petugas.profile.update'), [
+                'name' => 'Petugas Diperbarui',
+                'username' => $petugas->username,
+                'email' => $petugas->email,
+                'phone' => $petugas->phone,
+                'role' => 'admin',
+                'balance' => '500.00',
+            ])
+            ->assertRedirect(route('petugas.profile'))
+            ->assertSessionHas('success');
+
+        $this->assertSame('Petugas Diperbarui', $petugas->fresh()->name);
+        $this->assertSame('petugas', $petugas->fresh()->role);
+        $this->assertSame('80.00', $petugas->fresh()->balance);
+    }
+
+    public function test_petugas_cannot_access_admin_profile_route(): void
+    {
+        $petugas = User::factory()->create(['role' => 'petugas']);
+
+        $this->actingAs($petugas)
+            ->get(route('admin.profile'))
+            ->assertForbidden();
+    }
+
     public function test_replacing_profile_photo_keeps_new_file_and_removes_old_file(): void
     {
         Storage::fake('public');

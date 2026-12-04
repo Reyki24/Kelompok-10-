@@ -16,11 +16,14 @@ class ProfileController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
-        if ($shell = $this->asyncShell($request, 'Profil Nasabah', 'Profil', 'profile')) {
+        if ($shell = $this->asyncShell($request, 'Profil Pengguna', 'Profil', 'profile')) {
             return $shell;
         }
 
-        return view('nasabah.profile', ['user' => $user]);
+        return view('nasabah.profile', [
+            'user' => $user,
+            'profileUpdateRoute' => $this->profileUpdateRoute($user),
+        ]);
     }
 
     public function update(Request $request): RedirectResponse
@@ -65,7 +68,27 @@ class ProfileController extends Controller
         }
 
         return redirect()
-            ->route('nasabah.profile')
+            ->route($this->profileRoute($user))
             ->with('success', 'Profil berhasil diperbarui.');
+    }
+
+    private function profileRoute(User $user): string
+    {
+        return match ($user->role) {
+            'admin' => 'admin.profile',
+            'petugas' => 'petugas.profile',
+            'nasabah' => 'nasabah.profile',
+            default => abort(403),
+        };
+    }
+
+    private function profileUpdateRoute(User $user): string
+    {
+        return match ($user->role) {
+            'admin' => 'admin.profile.update',
+            'petugas' => 'petugas.profile.update',
+            'nasabah' => 'nasabah.profile.update',
+            default => abort(403),
+        };
     }
 }

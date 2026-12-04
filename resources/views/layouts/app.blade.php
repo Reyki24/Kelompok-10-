@@ -12,7 +12,7 @@
 </head>
 <body class="app-body">
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
-  <a class="brand" href="{{ auth()->user()->role === 'admin' ? route('admin.dashboard') : route('nasabah.dashboard') }}" aria-label="RecycleHub">
+  <a class="brand" href="{{ auth()->user()->role === 'admin' ? route('admin.dashboard') : (auth()->user()->role === 'petugas' ? route('petugas.dashboard') : route('nasabah.dashboard')) }}" aria-label="RecycleHub">
     <span class="brand-mark"><i class="bi bi-recycle" aria-hidden="true"></i></span>
     <span class="brand-label"><strong>Recycle</strong>Hub</span>
   </a>
@@ -20,11 +20,23 @@
   <nav>
     <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard')?'active':'' }}" aria-label="Dashboard" title="Dashboard" @if(request()->routeIs('admin.dashboard')) aria-current="page" @endif><i class="bi bi-grid" aria-hidden="true"></i><span class="nav-label">Dashboard</span></a>
     <a href="{{ route('admin.users') }}" class="{{ request()->routeIs('admin.users')?'active':'' }}" aria-label="Data Nasabah" title="Data Nasabah" @if(request()->routeIs('admin.users')) aria-current="page" @endif><i class="bi bi-people" aria-hidden="true"></i><span class="nav-label">Data Nasabah</span></a>
+    <a href="{{ route('admin.petugas') }}" class="{{ request()->routeIs('admin.petugas*')?'active':'' }}" aria-label="Kelola Petugas" title="Kelola Petugas" @if(request()->routeIs('admin.petugas*')) aria-current="page" @endif><i class="bi bi-person-badge" aria-hidden="true"></i><span class="nav-label">Kelola Petugas</span></a>
     <a href="{{ route('admin.wastes') }}" class="{{ request()->routeIs('admin.wastes')?'active':'' }}" aria-label="Jenis dan Harga" title="Jenis dan Harga" @if(request()->routeIs('admin.wastes')) aria-current="page" @endif><i class="bi bi-trash3" aria-hidden="true"></i><span class="nav-label">Jenis &amp; Harga</span></a>
     <a href="{{ route('admin.deposits') }}" class="{{ request()->routeIs('admin.deposits')?'active':'' }}" aria-label="Transaksi Setoran" title="Transaksi Setoran" @if(request()->routeIs('admin.deposits')) aria-current="page" @endif><i class="bi bi-arrow-down-left-circle" aria-hidden="true"></i><span class="nav-label">Transaksi Setoran</span></a>
     <a href="{{ route('admin.deposit-requests.index') }}" class="{{ request()->routeIs('admin.deposit-requests.*')?'active':'' }}" aria-label="Verifikasi Setoran" title="Verifikasi Setoran" @if(request()->routeIs('admin.deposit-requests.*')) aria-current="page" @endif><i class="bi bi-clipboard2-check" aria-hidden="true"></i><span class="nav-label">Verifikasi Setoran</span></a>
     <a href="{{ route('admin.withdrawals') }}" class="{{ request()->routeIs('admin.withdrawals')?'active':'' }}" aria-label="Penarikan Saldo" title="Penarikan Saldo" @if(request()->routeIs('admin.withdrawals')) aria-current="page" @endif><i class="bi bi-wallet2" aria-hidden="true"></i><span class="nav-label">Penarikan Saldo</span></a>
     <a href="{{ route('admin.reports') }}" class="{{ request()->routeIs('admin.reports')?'active':'' }}" aria-label="Laporan" title="Laporan" @if(request()->routeIs('admin.reports')) aria-current="page" @endif><i class="bi bi-bar-chart" aria-hidden="true"></i><span class="nav-label">Laporan</span></a>
+    <a href="{{ route('notifications.index') }}" class="{{ request()->routeIs('notifications.*')?'active':'' }}" aria-label="Notifikasi" title="Notifikasi" @if(request()->routeIs('notifications.*')) aria-current="page" @endif><i class="bi bi-bell" aria-hidden="true"></i><span class="nav-label">Notifikasi</span></a>
+    <a href="{{ route('admin.profile') }}" class="{{ request()->routeIs('admin.profile*')?'active':'' }}" aria-label="Profil Saya" title="Profil Saya" @if(request()->routeIs('admin.profile*')) aria-current="page" @endif><i class="bi bi-person" aria-hidden="true"></i><span class="nav-label">Profil Saya</span></a>
+  </nav>
+  @elseif(auth()->user()->role==='petugas')
+  <nav>
+    <a href="{{ route('petugas.dashboard') }}" class="{{ request()->routeIs('petugas.dashboard')?'active':'' }}" aria-label="Dashboard" title="Dashboard" @if(request()->routeIs('petugas.dashboard')) aria-current="page" @endif><i class="bi bi-grid" aria-hidden="true"></i><span class="nav-label">Dashboard</span></a>
+    <a href="{{ route('petugas.requests.index') }}" class="{{ request()->routeIs('petugas.requests.*')?'active':'' }}" aria-label="Pengajuan Setoran" title="Pengajuan Setoran" @if(request()->routeIs('petugas.requests.*')) aria-current="page" @endif><i class="bi bi-inbox" aria-hidden="true"></i><span class="nav-label">Pengajuan Setoran</span></a>
+    <a href="{{ route('petugas.inspections.index') }}" class="{{ request()->routeIs('petugas.inspections.*')?'active':'' }}" aria-label="Pemeriksaan Setoran" title="Pemeriksaan Setoran" @if(request()->routeIs('petugas.inspections.*')) aria-current="page" @endif><i class="bi bi-clipboard2-check" aria-hidden="true"></i><span class="nav-label">Pemeriksaan Setoran</span></a>
+    <a href="{{ route('petugas.history.index') }}" class="{{ request()->routeIs('petugas.history.*')?'active':'' }}" aria-label="Riwayat Pemeriksaan" title="Riwayat Pemeriksaan" @if(request()->routeIs('petugas.history.*')) aria-current="page" @endif><i class="bi bi-clock-history" aria-hidden="true"></i><span class="nav-label">Riwayat Pemeriksaan</span></a>
+    <a href="{{ route('notifications.index') }}" class="{{ request()->routeIs('notifications.*')?'active':'' }}" aria-label="Notifikasi" title="Notifikasi" @if(request()->routeIs('notifications.*')) aria-current="page" @endif><i class="bi bi-bell" aria-hidden="true"></i><span class="nav-label">Notifikasi</span></a>
+    <a href="{{ route('petugas.profile') }}" class="{{ request()->routeIs('petugas.profile*')?'active':'' }}" aria-label="Profil Saya" title="Profil Saya" @if(request()->routeIs('petugas.profile*')) aria-current="page" @endif><i class="bi bi-person" aria-hidden="true"></i><span class="nav-label">Profil Saya</span></a>
   </nav>
   @else
   <nav>
@@ -32,7 +44,10 @@
     <a href="{{ route('nasabah.wastes') }}" class="{{ request()->routeIs('nasabah.wastes')?'active':'' }}" aria-label="Harga Sampah" title="Harga Sampah" @if(request()->routeIs('nasabah.wastes')) aria-current="page" @endif><i class="bi bi-tags" aria-hidden="true"></i><span class="nav-label">Harga Sampah</span></a>
     <a href="{{ route('nasabah.deposit-requests.index') }}" class="{{ request()->routeIs('nasabah.deposit-requests.*')?'active':'' }}" aria-label="Pengajuan Setoran" title="Pengajuan Setoran" @if(request()->routeIs('nasabah.deposit-requests.*')) aria-current="page" @endif><i class="bi bi-send-check" aria-hidden="true"></i><span class="nav-label">Pengajuan Setoran</span></a>
     <a href="{{ route('nasabah.deposits') }}" class="{{ request()->routeIs('nasabah.deposits')?'active':'' }}" aria-label="Riwayat Setoran" title="Riwayat Setoran" @if(request()->routeIs('nasabah.deposits')) aria-current="page" @endif><i class="bi bi-clock-history" aria-hidden="true"></i><span class="nav-label">Riwayat Setoran</span></a>
+    <a href="{{ route('nasabah.balance') }}" class="{{ request()->routeIs('nasabah.balance')?'active':'' }}" aria-label="Saldo Saya" title="Saldo Saya" @if(request()->routeIs('nasabah.balance')) aria-current="page" @endif><i class="bi bi-cash-stack" aria-hidden="true"></i><span class="nav-label">Saldo Saya</span></a>
     <a href="{{ route('nasabah.withdrawal') }}" class="{{ request()->routeIs('nasabah.withdrawal')?'active':'' }}" aria-label="Penarikan Saldo" title="Penarikan Saldo" @if(request()->routeIs('nasabah.withdrawal')) aria-current="page" @endif><i class="bi bi-wallet2" aria-hidden="true"></i><span class="nav-label">Penarikan Saldo</span></a>
+    <a href="{{ route('nasabah.transactions') }}" class="{{ request()->routeIs('nasabah.transactions')?'active':'' }}" aria-label="Riwayat Transaksi" title="Riwayat Transaksi" @if(request()->routeIs('nasabah.transactions')) aria-current="page" @endif><i class="bi bi-receipt" aria-hidden="true"></i><span class="nav-label">Riwayat Transaksi</span></a>
+    <a href="{{ route('notifications.index') }}" class="{{ request()->routeIs('notifications.*')?'active':'' }}" aria-label="Notifikasi" title="Notifikasi" @if(request()->routeIs('notifications.*')) aria-current="page" @endif><i class="bi bi-bell" aria-hidden="true"></i><span class="nav-label">Notifikasi</span></a>
     <a href="{{ route('nasabah.profile') }}" class="{{ request()->routeIs('nasabah.profile')?'active':'' }}" aria-label="Profil" title="Profil" @if(request()->routeIs('nasabah.profile')) aria-current="page" @endif><i class="bi bi-person" aria-hidden="true"></i><span class="nav-label">Profil</span></a>
   </nav>
   @endif

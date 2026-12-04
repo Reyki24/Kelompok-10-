@@ -1,13 +1,13 @@
 @extends('layouts.app')
-@section('title', 'Profil Nasabah')
+@section('title', 'Profil Saya')
 @section('header', 'Profil')
 
 @section('content')
     <div class="page-head">
-        <h2>Profil Nasabah</h2>
+        <h2>Profil Saya</h2>
     </div>
 
-    <section class="card-box profile-card" aria-label="Pengaturan profil nasabah">
+    <section class="card-box profile-card" aria-label="Pengaturan profil pengguna">
         <div class="profile-layout">
             <aside class="profile-summary">
                 <div class="profile-avatar">
@@ -39,7 +39,7 @@
                 </label>
             </aside>
 
-            <form class="profile-form" method="post" action="{{ route('nasabah.profile.update') }}" enctype="multipart/form-data">
+            <form class="profile-form" method="post" action="{{ route($profileUpdateRoute) }}" enctype="multipart/form-data">
                 @csrf
                 @method('PUT')
 

@@ -191,6 +191,8 @@ class AdminReportService
             ->whereIn('deposit_requests.status', [
                 DepositRequest::STATUS_WAITING,
                 DepositRequest::STATUS_REVISION,
+                DepositRequest::STATUS_INSPECTING,
+                DepositRequest::STATUS_PENDING_ADMIN,
                 DepositRequest::STATUS_APPROVED,
                 DepositRequest::STATUS_REJECTED,
             ])
@@ -201,16 +203,18 @@ class AdminReportService
             ->selectRaw('NULL as weight, NULL as amount')
             ->selectRaw("
                 CASE
-                    WHEN deposit_requests.status IN (?, ?) THEN 'menunggu'
-                    WHEN deposit_requests.status = ? THEN 'diproses'
+                    WHEN deposit_requests.status IN (?, ?, ?) THEN 'menunggu'
+                    WHEN deposit_requests.status IN (?, ?) THEN 'diproses'
                     ELSE 'ditolak'
                 END as status
             ", [
                 DepositRequest::STATUS_WAITING,
                 DepositRequest::STATUS_REVISION,
+                DepositRequest::STATUS_INSPECTING,
+                DepositRequest::STATUS_PENDING_ADMIN,
                 DepositRequest::STATUS_APPROVED,
             ])
-            ->selectRaw('COALESCE(deposit_requests.admin_note, deposit_requests.customer_note) as details')
+            ->selectRaw('COALESCE(deposit_requests.rejection_reason, deposit_requests.admin_note, deposit_requests.inspection_note, deposit_requests.customer_note) as details')
             ->selectRaw('NULL as balance_before, NULL as balance_after, NULL as ledger_type');
     }
 

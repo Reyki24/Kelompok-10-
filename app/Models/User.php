@@ -42,4 +42,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(DepositRequest::class, 'verified_by');
     }
+
+    public function inspectedDepositRequests(): HasMany
+    {
+        return $this->hasMany(DepositRequest::class, 'inspected_by');
+    }
+
+    public function depositRequestInspections(): HasMany
+    {
+        return $this->hasMany(DepositRequestInspection::class, 'inspected_by');
+    }
 }

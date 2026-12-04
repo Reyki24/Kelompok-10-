@@ -23,12 +23,12 @@
                 <strong>{{ number_format($pendingDepositRequests) }} pengajuan setoran</strong>
                 <p>
                     {{ $pendingDepositRequests > 0
-                        ? 'Menunggu verifikasi atau catatan revisi dari Admin.'
-                        : 'Tidak ada pengajuan setoran yang menunggu tindakan.' }}
+                        ? 'Hasil pemeriksaan Petugas menunggu verifikasi akhir Admin.'
+                        : 'Tidak ada hasil pemeriksaan yang menunggu verifikasi Admin.' }}
                 </p>
             </div>
             <a class="btn-green dashboard-alert-action" href="{{ route('admin.deposit-requests.index') }}">
-                <span>Buka Verifikasi</span>
+                <span>Tinjau Hasil</span>
                 <i class="bi bi-arrow-right" aria-hidden="true"></i>
             </a>
         </section>
@@ -43,11 +43,35 @@
                 </div>
             </div>
             <div class="stat-card" data-motion-reveal>
+                <div class="stat-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></div>
+                <div>
+                    <span>Total Petugas</span>
+                    <strong data-count-up data-count-target="{{ $totalPetugas }}">{{ number_format($totalPetugas) }}</strong>
+                    <small class="stat-caption">Petugas aktif terdaftar</small>
+                </div>
+            </div>
+            <div class="stat-card" data-motion-reveal>
                 <div class="stat-icon"><i class="bi bi-arrow-down-left-circle" aria-hidden="true"></i></div>
                 <div>
                     <span>Total Setoran</span>
                     <strong data-count-up data-count-target="{{ $totalSetoran }}">{{ number_format($totalSetoran) }}</strong>
                     <small class="stat-caption">Transaksi berhasil</small>
+                </div>
+            </div>
+            <div class="stat-card" data-motion-reveal>
+                <div class="stat-icon"><i class="bi bi-inboxes" aria-hidden="true"></i></div>
+                <div>
+                    <span>Pengajuan Setoran Aktif</span>
+                    <strong data-count-up data-count-target="{{ $totalDepositRequests }}">{{ number_format($totalDepositRequests) }}</strong>
+                    <small class="stat-caption">Menunggu pemeriksaan atau verifikasi</small>
+                </div>
+            </div>
+            <div class="stat-card" data-motion-reveal>
+                <div class="stat-icon"><i class="bi bi-arrow-left-right" aria-hidden="true"></i></div>
+                <div>
+                    <span>Total Transaksi</span>
+                    <strong data-count-up data-count-target="{{ $totalTransactions }}">{{ number_format($totalTransactions) }}</strong>
+                    <small class="stat-caption">Setoran dan penarikan tercatat</small>
                 </div>
             </div>
             <div class="stat-card" data-motion-reveal>
