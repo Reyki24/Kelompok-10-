@@ -6,9 +6,13 @@
     <div class="page-head">
         <div>
             <h2>Kelola Akun Petugas</h2>
-            <p>Buat akun Petugas dan atur status aksesnya.</p>
+            <p>Buat akun Petugas, tinjau pendaftaran, dan atur status aksesnya.</p>
         </div>
     </div>
+
+    @if($errors->any())
+        <div class="alert alert-danger" role="alert" aria-live="polite">{{ $errors->first() }}</div>
+    @endif
 
     <section class="card-box p-3 mb-3" data-motion-reveal>
         <h3>Tambah Petugas</h3>
@@ -69,6 +73,8 @@
                 <option value="">Semua Status</option>
                 <option value="aktif" @selected(request('status') === 'aktif')>Aktif</option>
                 <option value="nonaktif" @selected(request('status') === 'nonaktif')>Nonaktif</option>
+                <option value="menunggu_persetujuan" @selected(request('status') === 'menunggu_persetujuan')>Menunggu Persetujuan</option>
+                <option value="ditolak" @selected(request('status') === 'ditolak')>Ditolak</option>
             </select>
             <button class="btn-green" type="submit">Cari</button>
             <a class="btn btn-outline-success" href="{{ route('admin.petugas') }}">Reset</a>
@@ -82,8 +88,9 @@
                         <th scope="col">Username</th>
                         <th scope="col">Email</th>
                         <th scope="col">Nomor HP</th>
+                        <th scope="col">Tanggal Registrasi</th>
                         <th scope="col">Status</th>
-                        <th scope="col">Ubah Akun</th>
+                        <th scope="col">Detail &amp; Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -93,41 +100,78 @@
                             <td>{{ $user->username }}</td>
                             <td>{{ $user->email }}</td>
                             <td>{{ $user->phone ?: '—' }}</td>
+                            <td>{{ $user->created_at?->format('d/m/Y') ?: '—' }}</td>
                             <td>
-                                <span class="badge-status {{ $user->status === 'aktif' ? 'bg-success-soft' : 'bg-danger-soft' }}">
-                                    {{ ucfirst($user->status) }}
+                                <span class="badge-status {{ $user->status === \App\Models\User::STATUS_ACTIVE ? 'bg-success-soft' : ($user->status === \App\Models\User::STATUS_PENDING_APPROVAL ? 'bg-warning-soft' : 'bg-danger-soft') }}">
+                                    {{ match ($user->status) {
+                                        \App\Models\User::STATUS_ACTIVE => 'Aktif',
+                                        \App\Models\User::STATUS_INACTIVE => 'Nonaktif',
+                                        \App\Models\User::STATUS_PENDING_APPROVAL => 'Menunggu Persetujuan',
+                                        \App\Models\User::STATUS_REJECTED => 'Ditolak',
+                                        default => ucfirst($user->status),
+                                    } }}
                                 </span>
                             </td>
                             <td>
-                                <form class="d-grid gap-2" method="post" action="{{ route('admin.petugas.update', $user) }}" data-loading-form>
-                                    @csrf
-                                    @method('PUT')
-                                    <input class="form-control form-control-sm" name="name" value="{{ $user->name }}" aria-label="Nama {{ $user->username }}" required maxlength="150">
-                                    <input class="form-control form-control-sm" name="username" value="{{ $user->username }}" aria-label="Username {{ $user->username }}" required maxlength="50">
-                                    <input class="form-control form-control-sm" type="email" name="email" value="{{ $user->email }}" aria-label="Email {{ $user->username }}" required maxlength="150">
-                                    <input class="form-control form-control-sm" type="tel" name="phone" value="{{ $user->phone }}" aria-label="Nomor HP {{ $user->username }}" maxlength="20">
-                                    <input class="form-control form-control-sm" type="password" name="password" placeholder="Password baru (opsional)" aria-label="Password baru {{ $user->username }}" autocomplete="new-password" minlength="8">
-                                    <div class="d-flex gap-2">
-                                        <select class="form-select form-select-sm" name="status" aria-label="Status {{ $user->username }}" required>
-                                            <option value="aktif" @selected($user->status === 'aktif')>Aktif</option>
-                                            <option value="nonaktif" @selected($user->status === 'nonaktif')>Nonaktif</option>
-                                        </select>
-                                        <button class="btn btn-sm btn-outline-success motion-submit" type="submit">
-                                            <span class="button-label">Simpan</span>
-                                            <span class="button-spinner" aria-hidden="true"></span>
-                                        </button>
-                                    </div>
-                                </form>
-                                <form method="post" action="{{ route('admin.petugas.delete', $user) }}" data-loading-form data-confirm-message="Arsipkan akun Petugas {{ $user->name }}? Riwayat pemeriksaan akan tetap disimpan.">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button class="btn btn-sm btn-outline-danger mt-2" type="submit">Arsipkan Akun</button>
-                                </form>
+                                <div class="staff-row-actions">
+                                    <a class="btn btn-sm btn-outline-success" href="{{ route('admin.petugas.show', $user) }}">
+                                        <i class="bi bi-eye" aria-hidden="true"></i> Detail
+                                    </a>
+
+                                    @if($user->status === \App\Models\User::STATUS_PENDING_APPROVAL)
+                                        <form method="post" action="{{ route('admin.petugas.approve', $user) }}" data-loading-form>
+                                            @csrf
+                                            <button class="btn btn-sm btn-outline-success motion-submit" type="submit">
+                                                <span class="button-label"><i class="bi bi-check-circle" aria-hidden="true"></i> Setujui</span>
+                                                <span class="button-spinner" aria-hidden="true"></span>
+                                            </button>
+                                        </form>
+
+                                        <details class="staff-reject-details">
+                                            <summary class="btn btn-sm btn-outline-danger">Tolak</summary>
+                                            <form method="post" action="{{ route('admin.petugas.reject', $user) }}" data-loading-form>
+                                                @csrf
+                                                <label class="form-label" for="rejection-reason-{{ $user->id }}">Alasan penolakan</label>
+                                                <textarea class="form-control form-control-sm" id="rejection-reason-{{ $user->id }}" name="reason" rows="2" maxlength="1000" required>{{ old('reason') }}</textarea>
+                                                @error('reason')<small class="field-error" aria-live="polite">{{ $message }}</small>@enderror
+                                                <button class="btn btn-sm btn-outline-danger mt-2" type="submit">Konfirmasi Tolak</button>
+                                            </form>
+                                        </details>
+                                    @elseif(in_array($user->status, [\App\Models\User::STATUS_ACTIVE, \App\Models\User::STATUS_INACTIVE], true))
+                                        <details class="staff-edit-details">
+                                            <summary class="btn btn-sm btn-outline-secondary">Ubah Akun</summary>
+                                            <form class="d-grid gap-2 mt-2" method="post" action="{{ route('admin.petugas.update', $user) }}" data-loading-form>
+                                                @csrf
+                                                @method('PUT')
+                                                <input class="form-control form-control-sm" name="name" value="{{ $user->name }}" aria-label="Nama {{ $user->username }}" required maxlength="150">
+                                                <input class="form-control form-control-sm" name="username" value="{{ $user->username }}" aria-label="Username {{ $user->username }}" required maxlength="50">
+                                                <input class="form-control form-control-sm" type="email" name="email" value="{{ $user->email }}" aria-label="Email {{ $user->username }}" required maxlength="150">
+                                                <input class="form-control form-control-sm" type="tel" name="phone" value="{{ $user->phone }}" aria-label="Nomor HP {{ $user->username }}" maxlength="20">
+                                                <input class="form-control form-control-sm" type="password" name="password" placeholder="Password baru (opsional)" aria-label="Password baru {{ $user->username }}" autocomplete="new-password" minlength="8">
+                                                <div class="d-flex gap-2">
+                                                    <select class="form-select form-select-sm" name="status" aria-label="Status {{ $user->username }}" required>
+                                                        <option value="aktif" @selected($user->status === \App\Models\User::STATUS_ACTIVE)>Aktif</option>
+                                                        <option value="nonaktif" @selected($user->status === \App\Models\User::STATUS_INACTIVE)>Nonaktif</option>
+                                                    </select>
+                                                    <button class="btn btn-sm btn-outline-success motion-submit" type="submit">
+                                                        <span class="button-label">Simpan</span>
+                                                        <span class="button-spinner" aria-hidden="true"></span>
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        </details>
+                                    @endif
+                                    <form method="post" action="{{ route('admin.petugas.delete', $user) }}" data-loading-form data-confirm-message="Arsipkan akun Petugas {{ $user->name }}? Riwayat pemeriksaan akan tetap disimpan.">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">Arsipkan</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="7">
                                 <div class="empty-state">
                                     <i class="bi bi-person-badge" aria-hidden="true"></i>
                                     <strong>Belum ada akun Petugas</strong>

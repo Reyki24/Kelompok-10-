@@ -492,7 +492,8 @@ a:hover {
 
 .btn-green,
 .btn-auth,
-.btn-primary {
+.btn-primary,
+.register-next {
     border: 1px solid transparent;
     border-radius: 9px;
     color: #fff;
@@ -507,6 +508,16 @@ a:hover {
 
 .btn-auth {
     width: 100%;
+    padding: 11px;
+}
+
+.register-next {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 20px;
     padding: 11px;
 }
 
@@ -527,7 +538,8 @@ a:hover {
 
 .btn-green:hover,
 .btn-auth:hover,
-.btn-primary:hover {
+.btn-primary:hover,
+.register-next:hover {
     color: #fff;
     filter: brightness(.92);
     box-shadow: 0 7px 17px rgb(6 78 59 / 20%);
@@ -535,7 +547,8 @@ a:hover {
 
 .btn-green:active,
 .btn-auth:active,
-.btn-primary:active {
+.btn-primary:active,
+.register-next:active {
     color: #fff;
     filter: brightness(.86);
     transform: translateY(1px);
@@ -543,7 +556,8 @@ a:hover {
 
 .btn-green:disabled,
 .btn-auth:disabled,
-.btn-primary:disabled {
+.btn-primary:disabled,
+.register-next:disabled {
     color: #fff;
     filter: grayscale(.2);
     opacity: .7;
@@ -1585,6 +1599,321 @@ a:hover {
     width: min(590px, 100%);
 }
 
+.register-card > p {
+    margin-bottom: 20px;
+}
+
+.register-progress {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 22px;
+    padding: 0;
+    list-style: none;
+}
+
+.register-progress li {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.25;
+}
+
+.register-progress li > span {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    place-items: center;
+    border: 1px solid var(--mint-border);
+    border-radius: 50%;
+    color: var(--muted);
+    background: var(--soft);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.register-progress li.is-current {
+    color: var(--dark);
+}
+
+.register-progress li.is-current > span,
+.register-progress li.is-complete > span {
+    border-color: var(--primary);
+    color: #fff;
+    background: var(--primary);
+}
+
+.register-step-hint {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.account-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.account-choice {
+    position: relative;
+    display: grid;
+    min-height: 156px;
+    grid-template-columns: 42px minmax(0, 1fr) 20px;
+    align-content: start;
+    align-items: start;
+    gap: 12px;
+    margin: 0 !important;
+    padding: 16px;
+    border: 1px solid var(--mint-border);
+    border-radius: 14px;
+    background: #fff;
+    cursor: pointer;
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.account-choice:hover {
+    border-color: var(--emerald);
+    box-shadow: 0 8px 20px rgb(6 78 59 / 9%);
+    transform: translateY(-2px);
+}
+
+.account-choice:focus-within {
+    outline: 3px solid rgb(4 120 87 / 18%);
+    outline-offset: 2px;
+}
+
+.account-choice.is-selected {
+    border-color: var(--primary);
+    background: var(--soft);
+    box-shadow: 0 0 0 2px rgb(4 120 87 / 10%);
+}
+
+.account-choice > input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+.account-choice-icon {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 12px;
+    color: var(--primary);
+    background: var(--light);
+    font-size: 21px;
+}
+
+.account-choice-copy {
+    display: grid;
+    gap: 6px;
+}
+
+.account-choice-copy strong {
+    color: var(--dark);
+    font-size: 15px;
+}
+
+.account-choice-copy > span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.55;
+}
+
+.account-choice-check {
+    color: var(--primary);
+    font-size: 18px;
+    opacity: 0;
+    transform: scale(.8);
+    transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.account-choice.is-selected .account-choice-check {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.register-panel {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.register-panel[hidden] {
+    display: none;
+}
+
+.register-panel:not([hidden]) {
+    animation: register-panel-enter 180ms ease both;
+}
+
+.register-panel:disabled {
+    display: none;
+}
+
+.petugas-pending-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border: 1px solid rgb(146 64 14 / 18%);
+    border-radius: 11px;
+    color: #78350f;
+    background: #fffbeb;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.petugas-pending-note > i {
+    margin-top: 1px;
+    color: #b45309;
+}
+
+.auth-textarea {
+    width: 100%;
+    min-height: 78px;
+    border: 1px solid var(--mint-border);
+    border-radius: 9px;
+    padding: 11px 12px 11px 42px;
+    color: var(--text);
+    background: #f7fef9;
+    resize: vertical;
+}
+
+.auth-textarea:focus {
+    border-color: var(--primary);
+    outline: 0;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgb(4 120 87 / 17%);
+}
+
+.register-actions {
+    display: grid;
+    grid-template-columns: minmax(100px, .7fr) minmax(0, 1.3fr);
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.register-actions .btn-auth {
+    min-height: 44px;
+}
+
+.register-actions .btn-outline-success {
+    min-height: 44px;
+}
+
+.staff-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 24px;
+}
+
+.staff-detail-grid > div {
+    display: grid;
+    min-width: 0;
+    gap: 5px;
+}
+
+.staff-detail-label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.staff-detail-grid strong {
+    overflow-wrap: anywhere;
+    color: var(--dark);
+}
+
+.staff-review-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--mint-border);
+}
+
+.staff-rejection-reason {
+    margin-top: 22px;
+    padding: 14px;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+    color: var(--danger-text);
+    background: var(--danger-bg);
+}
+
+.staff-rejection-reason p {
+    margin: 6px 0 0;
+    white-space: pre-wrap;
+}
+
+.staff-row-actions {
+    display: grid;
+    min-width: 170px;
+    gap: 8px;
+}
+
+.staff-row-actions > form,
+.staff-row-actions > details {
+    width: 100%;
+}
+
+.staff-row-actions .btn {
+    width: 100%;
+}
+
+.staff-reject-details summary,
+.staff-edit-details summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.staff-reject-details summary::-webkit-details-marker,
+.staff-edit-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.staff-reject-details form,
+.staff-edit-details form {
+    min-width: 220px;
+    margin-top: 8px;
+    padding: 12px;
+    border: 1px solid var(--mint-border);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.staff-reject-details textarea {
+    margin-top: 4px;
+}
+
+@keyframes register-panel-enter {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
 .waste-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1857,11 +2186,20 @@ a:hover {
 
 @media (max-width: 992px) {
     .auth-body {
-        grid-template-columns: minmax(0, .9fr) minmax(390px, 1.1fr);
+        grid-template-columns: minmax(0, .82fr) minmax(420px, 1.18fr);
     }
 
     .auth-visual {
         padding-inline: 30px;
+    }
+
+    .auth-card-wrap {
+        padding-inline: 24px;
+    }
+
+    .register-card .row > .col-md-6 {
+        flex: 0 0 100%;
+        max-width: 100%;
     }
 
     .login-illustration {
@@ -1964,12 +2302,71 @@ a:hover {
     }
 
     .auth-body > .auth-visual {
+        display: block;
+        min-height: 0;
+        padding: 22px 24px 18px;
+    }
+
+    .login-visual-inner {
+        min-height: 0;
+        grid-template-rows: auto auto;
+    }
+
+    .auth-brand {
+        font-size: 19px;
+    }
+
+    .auth-brand-mark {
+        width: 40px;
+        height: 40px;
+    }
+
+    .login-hero-copy {
+        max-width: 100%;
+        align-self: start;
+        padding: 17px 72px 0 0;
+    }
+
+    .login-hero-kicker {
+        font-size: 10px;
+    }
+
+    .login-hero-copy h2 {
+        margin: 10px 0;
+        font-size: clamp(29px, 7vw, 38px);
+    }
+
+    .login-hero-copy > p {
+        max-width: 460px;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .login-feature-list {
+        gap: 7px 12px;
+        margin-top: 12px;
+        font-size: 10px;
+    }
+
+    .login-visual-footer {
+        margin-top: 14px;
+        font-size: 10px;
+    }
+
+    .login-illustration {
+        right: 2%;
+        bottom: 13%;
+        width: clamp(76px, 18vw, 125px);
+        opacity: .24;
+    }
+
+    .login-illustration-tag {
         display: none;
     }
 
     .auth-body > .auth-card-wrap {
-        min-height: 100vh;
-        padding: 28px 20px;
+        min-height: auto;
+        padding: 24px 20px 34px;
     }
 
     .profile-layout {
@@ -2069,8 +2466,37 @@ a:hover {
 
     .auth-card,
     .register-card {
-        width: 92%;
+        width: 100%;
         padding: 24px;
+    }
+
+    .account-choice-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .account-choice {
+        min-height: 0;
+    }
+
+    .register-progress {
+        gap: 4px;
+    }
+
+    .register-progress li {
+        align-items: flex-start;
+        gap: 5px;
+        font-size: 9px;
+    }
+
+    .register-progress li > span {
+        width: 24px;
+        height: 24px;
+        flex-basis: 24px;
+    }
+
+    .staff-detail-grid,
+    .staff-review-actions {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .toolbar {
@@ -2168,6 +2594,32 @@ a:hover {
 
     .page-head h2 {
         font-size: 19px;
+    }
+}
+
+@media (max-width: 380px) {
+    .login-illustration {
+        display: none;
+    }
+
+    .login-hero-copy {
+        padding-right: 0;
+    }
+
+    .auth-body > .auth-visual {
+        padding-inline: 18px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .account-choice,
+    .account-choice-check,
+    .register-next {
+        transition: none;
+    }
+
+    .register-panel:not([hidden]) {
+        animation: none;
     }
 }
 

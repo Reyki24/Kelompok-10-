@@ -12,10 +12,18 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'username', 'email', 'phone', 'password', 'role', 'balance', 'profile_photo', 'status'])]
+#[Fillable(['name', 'username', 'email', 'phone', 'address', 'password', 'role', 'balance', 'profile_photo', 'status'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    public const STATUS_ACTIVE = 'aktif';
+
+    public const STATUS_INACTIVE = 'nonaktif';
+
+    public const STATUS_PENDING_APPROVAL = 'menunggu_persetujuan';
+
+    public const STATUS_REJECTED = 'ditolak';
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
 

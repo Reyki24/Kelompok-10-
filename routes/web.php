@@ -53,7 +53,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::put('/nasabah/{user}', [AdminController::class, 'updateUser'])->name('users.update');
     Route::delete('/nasabah/{user}', [AdminController::class, 'deleteUser'])->name('users.delete');
     Route::get('/petugas', [AdminController::class, 'petugas'])->name('petugas');
+    Route::get('/petugas/{user}', [AdminController::class, 'showPetugas'])->name('petugas.show');
     Route::post('/petugas', [AdminController::class, 'storePetugas'])->name('petugas.store');
+    Route::post('/petugas/{user}/approve', [AdminController::class, 'approvePetugas'])->name('petugas.approve');
+    Route::post('/petugas/{user}/reject', [AdminController::class, 'rejectPetugas'])->name('petugas.reject');
     Route::put('/petugas/{user}', [AdminController::class, 'updatePetugas'])->name('petugas.update');
     Route::delete('/petugas/{user}', [AdminController::class, 'deletePetugas'])->name('petugas.delete');
     Route::get('/profil', [ProfileController::class, 'show'])->name('profile');

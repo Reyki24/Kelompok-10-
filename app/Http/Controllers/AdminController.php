@@ -155,7 +155,7 @@ class AdminController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:aktif,nonaktif'],
+            'status' => ['nullable', 'in:aktif,nonaktif,menunggu_persetujuan,ditolak'],
         ]);
 
         if ($shell = $this->asyncShell($request, 'Data Petugas', 'Kelola Petugas', 'table')) {
@@ -177,6 +177,17 @@ class AdminController extends Controller
             ->withQueryString();
 
         return view('admin.petugas', compact('users'));
+    }
+
+    public function showPetugas(Request $request, User $user): View
+    {
+        abort_unless($user->role === 'petugas', 404);
+
+        if ($shell = $this->asyncShell($request, 'Detail Petugas', 'Detail Petugas', 'detail')) {
+            return $shell;
+        }
+
+        return view('admin.petugas.show', compact('user'));
     }
 
     public function storePetugas(Request $request): RedirectResponse
@@ -201,6 +212,7 @@ class AdminController extends Controller
     public function updatePetugas(Request $request, User $user): RedirectResponse
     {
         abort_unless($user->role === 'petugas', 404);
+        abort_unless(in_array($user->status, [User::STATUS_ACTIVE, User::STATUS_INACTIVE], true), 403);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
@@ -229,6 +241,59 @@ class AdminController extends Controller
         $user->update($data);
 
         return redirect()->route('admin.petugas')->with('success', 'Akun Petugas berhasil diperbarui.');
+    }
+
+    public function approvePetugas(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->role === 'petugas', 404);
+        $admin = $request->user();
+        abort_unless($admin instanceof User, 403);
+
+        DB::transaction(function () use ($user): void {
+            $lockedPetugas = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            if ($lockedPetugas->role !== 'petugas' || $lockedPetugas->status !== User::STATUS_PENDING_APPROVAL) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pendaftaran Petugas ini sudah diproses atau tidak lagi menunggu persetujuan.',
+                ]);
+            }
+
+            $lockedPetugas->forceFill([
+                'status' => User::STATUS_ACTIVE,
+                'petugas_rejection_reason' => null,
+            ])->save();
+        });
+
+        return redirect()
+            ->route('admin.petugas.show', $user)
+            ->with('success', 'Pendaftaran Petugas disetujui. Akun sekarang dapat digunakan.');
+    }
+
+    public function rejectPetugas(Request $request, User $user): RedirectResponse
+    {
+        abort_unless($user->role === 'petugas', 404);
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+        ]);
+
+        DB::transaction(function () use ($data, $user): void {
+            $lockedPetugas = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            if ($lockedPetugas->role !== 'petugas' || $lockedPetugas->status !== User::STATUS_PENDING_APPROVAL) {
+                throw ValidationException::withMessages([
+                    'status' => 'Pendaftaran Petugas ini sudah diproses atau tidak lagi menunggu persetujuan.',
+                ]);
+            }
+
+            $lockedPetugas->forceFill([
+                'status' => User::STATUS_REJECTED,
+                'petugas_rejection_reason' => $data['reason'],
+            ])->save();
+        });
+
+        return redirect()
+            ->route('admin.petugas.show', $user)
+            ->with('success', 'Pendaftaran Petugas ditolak dan alasan telah disimpan.');
     }
 
     public function deletePetugas(User $user): RedirectResponse

@@ -115,6 +115,97 @@
             document.querySelectorAll('[data-count-up]').forEach(animateCount);
         }
 
+        document.querySelectorAll('[data-registration-steps]').forEach((form) => {
+            if (form.dataset.registrationStepsInitialized === 'true') {
+                return;
+            }
+
+            form.dataset.registrationStepsInitialized = 'true';
+            const panels = Array.from(form.querySelectorAll('[data-register-panel]'));
+            const accountTypeInput = form.querySelector('[data-selected-account-type]');
+            const accountChoices = Array.from(form.querySelectorAll('[data-account-type-choice]'));
+            const continueButton = form.querySelector('[data-register-next]');
+            const backButton = form.querySelector('[data-register-back]');
+            const petugasNote = form.querySelector('[data-petugas-registration-note]');
+            const submitLabel = form.querySelector('[data-register-submit-label]');
+
+            if (!accountTypeInput || !continueButton || panels.length !== 2) {
+                return;
+            }
+
+            const updateAccountSelection = () => {
+                const selectedChoice = accountChoices.find((choice) => choice.checked);
+                const accountType = selectedChoice ? selectedChoice.value : '';
+                accountTypeInput.value = accountType;
+                continueButton.disabled = accountType === '';
+
+                accountChoices.forEach((choice) => {
+                    choice.closest('.account-choice')?.classList.toggle('is-selected', choice.checked);
+                });
+
+                if (petugasNote) {
+                    petugasNote.hidden = accountType !== 'petugas';
+                }
+
+                if (submitLabel) {
+                    submitLabel.textContent = accountType
+                        ? `Daftar sebagai ${accountType === 'petugas' ? 'Petugas' : 'Nasabah'}`
+                        : 'Daftar';
+                }
+            };
+
+            const setRegistrationStep = (step) => {
+                panels.forEach((panel) => {
+                    const isActive = Number(panel.dataset.registerPanel) === step;
+                    panel.hidden = !isActive;
+                    panel.disabled = !isActive;
+                });
+
+                form.querySelectorAll('[data-progress-step]').forEach((progressStep) => {
+                    const stepNumber = Number(progressStep.dataset.progressStep);
+                    progressStep.classList.toggle('is-current', stepNumber === step);
+                    progressStep.classList.toggle('is-complete', stepNumber < step);
+
+                    if (stepNumber === step) {
+                        progressStep.setAttribute('aria-current', 'step');
+                    } else {
+                        progressStep.removeAttribute('aria-current');
+                    }
+                });
+
+                form.dataset.currentRegistrationStep = String(step);
+            };
+
+            accountChoices.forEach((choice) => {
+                choice.addEventListener('change', updateAccountSelection);
+            });
+            continueButton.addEventListener('click', () => {
+                if (accountTypeInput.value === '') {
+                    return;
+                }
+
+                setRegistrationStep(2);
+                form.querySelector('#register-name')?.focus({ preventScroll: true });
+            });
+            backButton?.addEventListener('click', () => {
+                setRegistrationStep(1);
+                accountChoices.find((choice) => choice.checked)?.focus({ preventScroll: true });
+            });
+
+            const initialAccountType = form.dataset.initialAccount;
+            const initialChoice = accountChoices.find((choice) => choice.value === initialAccountType);
+
+            if (initialChoice) {
+                initialChoice.checked = true;
+                updateAccountSelection();
+                setRegistrationStep(2);
+            } else {
+                accountTypeInput.value = '';
+                updateAccountSelection();
+                setRegistrationStep(1);
+            }
+        });
+
         document.querySelectorAll('[data-password-toggle]').forEach((button) => {
             button.addEventListener('click', () => {
                 const input = document.getElementById(button.dataset.target);
